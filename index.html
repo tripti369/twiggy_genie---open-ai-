@@ -708,7 +708,6 @@ async function startRecorderMic(){
     $("micBtn").classList.add("live");$("micBtn").textContent="⏹";
     $("micStatus").textContent="🔴 Listening (0s)... speak now";
 
-    // Monitor live audio level so mic stays open while silent before speaking, and auto-sends 1.8s after you finish
     try{
       const AC=window.AudioContext||window.webkitAudioContext;
       if(AC){
@@ -917,6 +916,39 @@ async function copyMcpInfo(){
 }
 
 initUi();
+</script>
+<button id="rbtn" style="position:fixed;right:16px;bottom:16px;z-index:50;padding:12px 16px;border-radius:24px;border:0;background:#e8590c;color:#fff;font:inherit">🍽️ Restaurants</button>
+<dialog id="rdlg" style="width:min(560px,92vw);max-height:85vh;border-radius:14px;border:1px solid #8886;background:Canvas;color:CanvasText">
+<button id="rclose">✕ Close</button> <button id="rback">← Restaurants</button> <button id="rcart">🛒 Cart / Order</button>
+<p id="rmsg" role="status" style="white-space:pre-wrap"></p><div id="rlist"></div></dialog>
+<script>
+(()=>{const el=i=>document.getElementById(i);let working=false;
+async function mcp(name,args={}){
+  const r=await fetch("/mcp",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json, text/event-stream",Authorization:"Bearer "+token},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})});
+  const d=await r.json(),res=d.result;
+  if(!res||res.isError)throw new Error(res?res.content[0].text:(d.error?.message||d.error||"Request failed"));
+  return res.structuredContent.result??res.structuredContent}
+function row(label,btn,fn){const p=document.createElement("p"),s=document.createElement("span"),b=document.createElement("button");
+  s.textContent=label+"  ";b.textContent=btn;b.onclick=()=>run(fn);p.append(s,b);el("rlist").append(p)}
+async function run(fn){if(working)return;working=true;el("rmsg").textContent="Loading…";
+  try{el("rmsg").textContent="";await fn()}catch(e){el("rmsg").textContent="⚠️ "+e.message}working=false}
+async function restaurants(){const list=await mcp("search_restaurants",{limit:50});el("rlist").replaceChildren();
+  if(!list.length)el("rmsg").textContent="No open restaurant matches your profile.";
+  list.forEach(r=>row(`${r.name} · ${r.cuisine} · ⭐${r.rating} · ${r.eta_minutes} min`,"Menu",()=>menu(r)))}
+async function menu(r){const list=await mcp("get_menu",{restaurant_id:r.id});el("rlist").replaceChildren();el("rmsg").textContent=r.name;
+  list.forEach(d=>row(`${d.name} · ₹${d.price}`,"Add +",async()=>{const c=await mcp("add_to_cart",{dish_id:d.id,quantity:1});el("rmsg").textContent=`Added. Cart total ₹${c.total}`;loadCart()}))}
+async function cart(){const c=await mcp("view_cart");el("rlist").replaceChildren();
+  if(!c.items.length){el("rmsg").textContent="Cart is empty.";return}
+  c.items.forEach(i=>row(`${i.quantity} × ${i.name} · ₹${i.price*i.quantity}`,"Remove 1",async()=>{await mcp("add_to_cart",{dish_id:i.dish_id,quantity:-1});loadCart();await cart()}));
+  row(`Total ₹${c.total}`,"Preview order",preview)}
+async function preview(){const v=await mcp("preview_order");el("rlist").replaceChildren();let asked=false;
+  el("rmsg").textContent=[...v.items.map(i=>`${i.quantity} × ${i.name}`),`Total ₹${v.total} · ${v.eta_minutes} min`,...v.warnings].join("\n");
+  row("","✅ Yes, place order",async()=>{
+    if(v.warnings.length&&!asked){asked=true;el("rmsg").textContent=v.warnings.join("\n")+"\nTap again to approve.";return}
+    const o=await mcp("place_order",{confirmation_id:v.confirmation_id,user_approved_over_limit:asked});
+    el("rlist").replaceChildren();el("rmsg").textContent=`Order ${o.order_id} placed · ₹${o.total} · ${o.eta_minutes} min`;loadCart()})}
+el("rbtn").onclick=()=>{if(!token){alert("Please log in first");return}el("rdlg").showModal();run(restaurants)};
+el("rclose").onclick=()=>el("rdlg").close();el("rback").onclick=()=>run(restaurants);el("rcart").onclick=()=>run(cart)})();
 </script>
 </body>
 </html>

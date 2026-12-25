@@ -333,7 +333,11 @@ async def agent(token: str, text: str):
                 # Nudge once when safe dishes were found, cart is still empty, and the reply is not a safety/missing refusal.
                 is_refusal = any(
                     w in reply_txt.lower()
-                    for w in ("allergic", "allergy", "allergen", "shellfish", "soy-free", "egg-free", "closed", "outside your city", "couldn't find a restaurant", "could not find a restaurant")
+                    for w in (
+                        "allergic", "allergy", "allergen", "shellfish", "soy-free", "egg-free",
+                        "closed", "outside your city", "couldn't find", "could not find",
+                        "nothing", "unavailable", "no matching", "no safe", "none ",
+                    )
                 )
                 if found_results and not nudged and not server.cart_of(uid).items and not is_refusal:
                     nudged = True

@@ -106,7 +106,7 @@ Completed 25-intent baseline run (`python evals.py --limit 25`, details in [EVAL
 | Average 429 retry wait | `30.1 s` (Groq free tier 8,000 TPM) |
 | Tokens in / out | `182,763 / 24,258` |
 
-After fixing the preview nudge, zero-arg tool schema guard, and unifying on `qwen/qwen3.8-27b` (`genie.py`, `.env`, and `render.yaml`), a live verification run passed **`7/7`** on intents `#1–#7` (including `#5` and `#7`) with `0` `400` errors before hitting Groq's free-tier daily/minute quota (`100` RPD / `8,000` TPM). Re-run `python evals.py --limit 25` on a fresh quota or Gemini key to regenerate `EVAL_RESULTS.md` for all 25+ intents.
+Re-run `python evals.py --limit 25` after switching to a higher-quota key (e.g., `GEMINI_API_KEY` with `gemini-2.5-flash`) to regenerate `EVAL_RESULTS.md` with your deployed model's numbers.
 
 ---
 
