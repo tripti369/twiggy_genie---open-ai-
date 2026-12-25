@@ -24,7 +24,7 @@ python genie.py
 
 After running `python genie.py` locally, open `http://localhost:8000` in Chrome or Edge (or use the live deployment directly at https://twiggy-genie-025u.onrender.com/).
 
-- Click **⚡ Instant Demo (1-Click)** to start immediately as a Bengaluru veg user with a peanut allergy (₹500 default budget), or **Sign up** with your own profile.
+- **Test Logins / Instant Access:** Click **⚡ Instant Demo (1-Click)** (logs in as a Bengaluru `veg` user with `peanut` allergy and `₹500` budget via `POST /api/eval/token`), **Sign up** with any email + 8-char password via `POST /api/signup`, or mint an isolated test token via `curl` below.
 - Tap **🎤 Mic** (with **☁️ Cloud Whisper** enabled by default) and speak naturally in English, Hindi, Hinglish, or regional languages — **Auto-send Mic** detects a `1.8s` pause after speech and sends automatically, and **🔊 Speak Reply** speaks the response aloud.
 
 ---
@@ -122,3 +122,25 @@ Failures (`2/25`): `#4` (`"something nice"`, did not ask a clarifying question) 
 
 - **Render (Free Tier):** Included [render.yaml](render.yaml) configures `uvicorn genie:app --host 0.0.0.0 --port $PORT` with `MODEL=gemini-3.5-flash-lite`. Set `GEMINI_API_KEY` (or `GROQ_API_KEY` + matching `MODEL`) in Render Environment Variables. Note: on Render's free tier, the local SQLite file (`twiggy.db`) resets on redeploy or instance spin-down; attach a paid persistent disk (`DB_PATH=/var/data/twiggy.db`) or hosted Postgres for durable storage.
 - **Docker:** `docker build -t twiggy-genie . && docker run -p 8000:8000 -e GEMINI_API_KEY=... -e MODEL=gemini-3.5-flash-lite twiggy-genie`
+
+---
+
+## Feature Status
+
+| Area | Status | Notes |
+|---|---|---|
+| Per-user Auth & Multi-token Isolation | Working | Salted `scrypt` passwords; SHA-256 tokens in `tokens` table; web logins preserve MCP client tokens |
+| Commerce API & Order Lifecycle | Working | 120 restaurants, 3,000 dishes, filters, Haversine ETA, closed-restaurant blocking, simulated time-based order progression (`STEP_SECONDS=30`) |
+| Streamable HTTP MCP Server (`/mcp`) | Working | 8 typed tools with Bearer auth and 5-min single-use `confirmation_id`; verified live with `test_mcp.py` |
+| Guardrails & Prompt-Injection Defense | Working | Diet/allergen/city/budget checks, `₹500` default budget, `₹2,000` second confirmation, monotonic `set_restriction`, restaurant `description` stripped |
+| Multilingual Chat & Voice Agent | Working | `gemini-3.5-flash-lite` tool loop, finished reply revealed word by word, Cloud Whisper (`MediaRecorder` + VAD) & Web Speech fallback |
+| Live SSE & Group Ordering | Working | `/api/orders/stream` SSE updates and `/?group=<id>` shared cart validated against host safety rules |
+| Persistence on Render Free Tier | Ephemeral | Local SQLite (`twiggy.db`) resets on redeploy or free-instance spin-down (no paid Render disk attached) |
+
+---
+
+## AI Usage Log
+
+- **Agent Runtime Model (`evals.py` & `genie.py`):** `gemini-3.5-flash-lite` via Google's OpenAI-compatible endpoint (`25` eval intents consumed `275,490` prompt tokens and `4,143` completion tokens, `23/25` task success, `0` violations). Earlier baseline run tested `openai/gpt-oss-20b` on Groq (`14/25`, `182,763` / `24,258` tokens).
+- **Voice Transcription (`/api/transcribe`):** Uses `gemini-3.5-flash-lite` (`x-goog-api-key` header) when `GEMINI_API_KEY` is configured, or Groq `whisper-large-v3-turbo` when `GROQ_API_KEY` is active.
+- **Development Assistance:** AI coding assistants were used to scaffold UI components, refactor rate-limit/timeout handling, write unit/integration tests (`tests/test_suite.py`), and review eval failures; all generated code and test results were verified by execution.

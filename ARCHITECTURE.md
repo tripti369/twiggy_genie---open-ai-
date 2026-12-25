@@ -41,3 +41,22 @@ flowchart LR
    - **Past orders ("my usual"):** Local agent tool `get_past_orders` lets Genie reorder previous items while keeping `/mcp` at 8 typed tools.
    - **SSE Order Tracking:** `GET /api/orders/stream` pushes `text/event-stream` updates whenever order status progresses (`PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED`).
    - **Shared-Link Group Ordering:** Hosts create a shareable `/?group=<id>` link (`POST /api/group`). Friends add dishes from the same city/restaurant, and `POST /api/group/{id}/import` validates every item against the host's diet and allergen guardrails before checkout.
+
+## Data Model
+
+- **Static Seed Catalog (`data/restaurants.json`, `data/dishes.json`):** Loaded into memory (`REST`, `DISH`) on startup for fast city/diet/allergen/price filtering without shipping untrusted `description` text to MCP tools.
+- **SQLite Tables (`PRAGMA foreign_keys = ON`):**
+  - `users(id, email, pw, token_hash, profile, created_at)` — stores salted `scrypt` password hashes (`pw`) and JSON profile (`city`, `diet`, `allergens`, `budget` defaulting to `500`, `address`).
+  - `tokens(token_hash, user_id, label, created_at)` — stores SHA-256 hashes of active Bearer tokens (supports multiple concurrent web + MCP client sessions per user).
+  - `cart(user_id, dish_id, qty)` — active cart rows per user (`server.py` enforces one open restaurant per user's cart).
+  - `confirms(id, user_id, cart, expires)` — 5-minute single-use `confirmation_id` bound to user and serialized cart snapshot (deleted on consumption or cart/profile mutation).
+  - `orders(id, user_id, restaurant_id, items, total, placed, eta, delivery_address, cancelled)` — order records whose status advances deterministically from `placed` using `STEP_SECONDS`.
+  - `chat_messages(id, user_id, role, content, created_at)` — per-user persisted conversation log.
+  - `group_orders(id, host_user_id, city, restaurant_id, created_at)` & `group_items(id, group_id, member_name, dish_id, qty)` — shared-link group carts merged into the host's cart on import.
+
+## Trade-offs
+
+- **SQLite vs. Managed Postgres:** Chosen for zero-dependency deployment (`:memory:` in tests/evals, local file in runtime). Trade-off: on Render's free tier without a persistent disk, data resets when the container restarts.
+- **Single Tool Loop vs. Multi-Agent Graph:** A single LLM loop with 4 UI step indicators (`Intent & Language`, `Safety Guardrails`, `MCP Tool Execution`, `Order Confirmation`) avoids extra inter-agent latency and rate-limit burn while keeping safety deterministic in `server.py`.
+- **Whole-Message Reply Reveal vs. Raw Token Streaming:** Because tool-calling turns and the preview-nudge check must finish before rendering a confirmed reply, `genie.py` streams `reply_delta` chunks after completion rather than raw model tokens.
+- **Dual LLM Support (`gemini-3.5-flash-lite` / Groq):** Gemini avoids Groq's `8,000` TPM free-tier bottleneck during multi-turn tool calls while preserving `thought_signature` fields on assistant tool-call turns; interactive turns cap `429` waits (`12s`) with an `8s` NDJSON heartbeat so proxies do not drop connections.
