@@ -22,7 +22,7 @@ cp .env.example .env   # add GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY
 python genie.py
 ```
 
-Open **http://localhost:8000** in Chrome or Edge.
+After running `python genie.py` locally, open `http://localhost:8000` in Chrome or Edge (or use the live deployment directly at https://twiggy-genie-025u.onrender.com/).
 
 - Click **⚡ Instant Demo (1-Click)** to start immediately as a Bengaluru veg user with a peanut allergy (₹500 default budget), or **Sign up** with your own profile.
 - Tap **🎤 Mic** (with **☁️ Cloud Whisper** enabled by default) and speak naturally in English, Hindi, Hinglish, or regional languages — **Auto-send Mic** detects a `1.8s` pause after speech and sends automatically, and **🔊 Speak Reply** speaks the response aloud.
@@ -36,7 +36,7 @@ The MCP server runs at `/mcp` (Streamable HTTP) on both `python server.py` and `
 1. **Built-in Browser Tester:** Open the **🔌 MCP Live Studio** tab in the web app to run `tools/list` and `tools/call` directly against `/mcp`.
 2. **Get a Bearer token** (web logins add new tokens without disconnecting existing MCP clients):
    ```bash
-   curl -X POST http://localhost:8000/api/eval/token \
+   curl -X POST https://twiggy-genie-025u.onrender.com/api/eval/token \
      -H "Content-Type: application/json" \
      -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
    ```
@@ -44,7 +44,7 @@ The MCP server runs at `/mcp` (Streamable HTTP) on both `python server.py` and `
    ```bash
    npx @modelcontextprotocol/inspector
    ```
-   Set Transport = `Streamable HTTP`, URL = `https://twiggy-genie-025u.onrender.com/mcp` (or `http://localhost:8000/mcp` locally), Header `Authorization: Bearer <your-token>`.
+   Set Transport = `Streamable HTTP`, URL = `https://twiggy-genie-025u.onrender.com/mcp`, Header `Authorization: Bearer <your-token>`.
 4. **Claude Desktop / Cursor JSON:**
    ```json
    {
