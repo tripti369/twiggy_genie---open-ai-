@@ -45,7 +45,7 @@ if os.getenv("GEMINI_API_KEY"):
         "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     )
     KEY = os.getenv("GEMINI_API_KEY", "")
-    MODEL = os.getenv("MODEL", "gemini-2.5-flash")
+    MODEL = os.getenv("MODEL", "gemini-3.5-flash-lite")
 elif os.getenv("GROQ_API_KEY"):
     PROVIDER = "groq"
     URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1/chat/completions")

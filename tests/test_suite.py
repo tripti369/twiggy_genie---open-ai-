@@ -12,7 +12,7 @@ from pathlib import Path
 
 os.environ.setdefault("DB_PATH", ":memory:")
 os.environ.setdefault("PORT", "8769")
-os.environ["STEP_SECONDS"] = "0.8"
+os.environ["STEP_SECONDS"] = "1.2"
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -165,7 +165,7 @@ def test_commerce_filters_closed_restaurants_lifecycle_and_sse():
     httpx.post(f"{BASE_URL}/api/cart", headers=h, json={"dish_id": open_dish["id"], "quantity": 1})
     prev2 = httpx.post(f"{BASE_URL}/api/orders/preview", headers=h, json={}).json()
     order2 = httpx.post(f"{BASE_URL}/api/orders", headers=h, json={"confirmation_id": prev2["confirmation_id"]}).json()
-    time.sleep(1.8)
+    time.sleep(2.6)
     late_cancel = httpx.post(f"{BASE_URL}/api/orders/{order2['order_id']}/cancel", headers=h, json={})
     assert late_cancel.status_code == 400
 

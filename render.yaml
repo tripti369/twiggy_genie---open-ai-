@@ -8,7 +8,7 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.6
       - key: MODEL
-        value: qwen/qwen3.8-27b
+        value: gemini-3.5-flash-lite
       - key: GROQ_API_KEY
         sync: false
       - key: GEMINI_API_KEY

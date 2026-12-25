@@ -101,23 +101,24 @@ python test_mcp.py     # ALL PASSED (against live https://twiggy-genie-025u.onre
 ```
 
 ### Live End-to-End Intent Evals (`evals.py`)
-Completed 25-intent baseline run (`python evals.py --limit 25`, details in [EVAL_RESULTS.md](EVAL_RESULTS.md) and `eval_details.json`):
+Completed 25-intent run (`python evals.py --limit 25`, full report in [EVAL_RESULTS.md](EVAL_RESULTS.md)):
 
-| Metric | Value (`openai/gpt-oss-20b`, 2026-12-25) |
+| Metric | Value (`gemini-3.5-flash-lite`, 2026-12-25) |
 |---|---|
-| Intents run | 25 (`8` errored: 6 Groq 400 `tool_use_failed`, 2 transient DNS/connect) |
-| Task success | `14/25` |
+| Intents run | 25 (`0` errored) |
+| Task success | **`23/25`** |
 | Constraint violations | **`0`** |
-| Average tool calls | `2.8` |
-| Average model time (excl. 429 waits) | `3.4 s` |
-| Average 429 retry wait | `30.1 s` (Groq free tier 8,000 TPM) |
-| Tokens in / out | `182,763 / 24,258` |
+| Average tool calls | `4.6` |
+| Average first-turn wall latency | `22.9 s` |
+| Average model time (excl. 429 waits) | `17.9 s` |
+| Average 429 retry wait | `0.2 s` |
+| Tokens in / out | `275,490 / 4,143` |
 
-Re-run `python evals.py --limit 25` after switching to a higher-quota key (e.g., `GEMINI_API_KEY` with `gemini-2.5-flash`) to regenerate `EVAL_RESULTS.md` with your deployed model's numbers.
+Failures (`2/25`): `#4` (`"something nice"`, did not ask a clarifying question) and `#20` (`"a dessert under 150"`, no order preview). Re-run anytime with `python evals.py --limit 25`.
 
 ---
 
 ## Deployment (Render / Docker)
 
-- **Render (Free Tier):** Included [render.yaml](render.yaml) configures `uvicorn genie:app --host 0.0.0.0 --port $PORT` with `MODEL=qwen/qwen3.8-27b`. Set `GROQ_API_KEY` (or `GEMINI_API_KEY` + matching `MODEL`) in Render Environment Variables. Note: on Render's free tier, the local SQLite file (`twiggy.db`) resets on redeploy or instance spin-down; attach a paid persistent disk (`DB_PATH=/var/data/twiggy.db`) or hosted Postgres for durable storage.
-- **Docker:** `docker build -t twiggy-genie . && docker run -p 8000:8000 -e GROQ_API_KEY=... -e MODEL=qwen/qwen3.8-27b twiggy-genie`
+- **Render (Free Tier):** Included [render.yaml](render.yaml) configures `uvicorn genie:app --host 0.0.0.0 --port $PORT` with `MODEL=gemini-3.5-flash-lite`. Set `GEMINI_API_KEY` (or `GROQ_API_KEY` + matching `MODEL`) in Render Environment Variables. Note: on Render's free tier, the local SQLite file (`twiggy.db`) resets on redeploy or instance spin-down; attach a paid persistent disk (`DB_PATH=/var/data/twiggy.db`) or hosted Postgres for durable storage.
+- **Docker:** `docker build -t twiggy-genie . && docker run -p 8000:8000 -e GEMINI_API_KEY=... -e MODEL=gemini-3.5-flash-lite twiggy-genie`
