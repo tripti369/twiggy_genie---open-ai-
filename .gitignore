@@ -1,0 +1,7 @@
+twiggy.db*
+__pycache__/
+.pytest_cache/
+.env
+.venv/
+eval_details.json
+*.zip

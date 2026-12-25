@@ -1,0 +1,7 @@
+mcp>=1.10,<2
+uvicorn
+httpx
+pydantic
+starlette
+python-multipart
+pytest

@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twiggy Genie — Multilingual Voice AI &amp; MCP Food Concierge</title>
+<style>
+:root{
+  --bg:#f8f5f1;--card:#ffffff;--card2:#f4efe9;--fg:#181411;--muted:#6b625b;
+  --accent:#ff5a1f;--accent2:#f59e0b;--grad:linear-gradient(135deg,#ff5a1f,#f59e0b);
+  --accent-soft:#fff1eb;--border:#e7dfd7;--ok:#16a34a;--warn:#d97706;--err:#dc2626;
+  --shadow:0 10px 30px rgba(24,20,17,.07);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0e0c0b;--card:#191614;--card2:#241f1c;--fg:#f6f1ec;--muted:#a69c93;
+    --accent:#ff6b35;--accent2:#fbbf24;--grad:linear-gradient(135deg,#ff6b35,#f59e0b);
+    --accent-soft:#2f1a11;--border:#2f2924;--shadow:0 12px 36px rgba(0,0,0,.45);
+  }
+}
+body.light{
+  --bg:#f8f5f1;--card:#ffffff;--card2:#f4efe9;--fg:#181411;--muted:#6b625b;
+  --accent:#ff5a1f;--accent2:#f59e0b;--accent-soft:#fff1eb;--border:#e7dfd7;
+}
+body.dark{
+  --bg:#0e0c0b;--card:#191614;--card2:#241f1c;--fg:#f6f1ec;--muted:#a69c93;
+  --accent:#ff6b35;--accent2:#fbbf24;--accent-soft:#2f1a11;--border:#2f2924;
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+.wrap{max-width:1280px;margin:auto;padding:14px 18px;min-height:100vh;display:flex;flex-direction:column;gap:14px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:12px 20px;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:12px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;box-shadow:0 4px 14px rgba(255,90,31,.35)}
+.brand h1{margin:0;font-size:18px;font-weight:800;letter-spacing:-.02em}
+.brand small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+.badge{font-size:11px;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;border:1px solid rgba(255,90,31,.25)}
+.grid{display:grid;grid-template-columns:1fr 370px;gap:14px;flex:1;min-height:0}
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:16px;box-shadow:var(--shadow)}
+.auth-wrap{max-width:580px;margin:20px auto;width:100%}
+.hero-banner{background:var(--grad);color:#fff;border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.hero-banner h2{margin:0 0 4px;font-size:20px}
+.hero-banner p{margin:0;font-size:13px;opacity:.92}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--card2);color:var(--fg);cursor:pointer;font-weight:700}
+.tab.active{background:var(--grad);color:#fff;border-color:transparent}
+label.lbl{display:block;font-size:12px;color:var(--muted);margin:9px 0 4px;font-weight:600}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--bg);color:var(--fg);outline:none;transition:.15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,90,31,.12)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:var(--card2);color:var(--fg);cursor:pointer;user-select:none;transition:.12s}
+.chip:hover{border-color:var(--accent)}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+button.btn{font:inherit;padding:9px 15px;border-radius:11px;border:0;background:var(--grad);color:#fff;font-weight:700;cursor:pointer;transition:.15s;box-shadow:0 3px 10px rgba(255,90,31,.22)}
+button.btn:hover{transform:translateY(-1px);filter:brightness(1.05)}
+button.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+button.btn.sec{background:var(--card2);color:var(--fg);border:1px solid var(--border);box-shadow:none}
+button.btn.ok{background:linear-gradient(135deg,#16a34a,#22c55e);box-shadow:0 3px 10px rgba(22,163,74,.22)}
+button.btn.danger{background:var(--err);box-shadow:none}
+button.btn.sm{padding:6px 11px;font-size:12px;border-radius:9px}
+.main-pane{display:flex;flex-direction:column;height:80vh;min-height:540px}
+.nav-tabs{display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+.step-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+@media(max-width:700px){.step-strip{grid-template-columns:repeat(2,1fr)}}
+.step-node{padding:7px 10px;border-radius:12px;background:var(--card2);border:1px solid var(--border);font-size:11.5px;transition:.2s}
+.step-node b{display:block;font-size:12px}
+.step-node span{color:var(--muted);font-size:11px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step-node.active{background:var(--accent-soft);border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,90,31,.15)}
+.step-node.active b{color:var(--accent)}
+#log{flex:1;overflow-y:auto;padding:10px 6px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:11px 15px;border-radius:16px;white-space:pre-wrap;word-break:break-word;line-height:1.48;font-size:14.5px}
+.msg.u{align-self:flex-end;background:var(--grad);color:#fff;border-bottom-right-radius:4px;box-shadow:0 4px 12px rgba(255,90,31,.22)}
+.msg.a{align-self:flex-start;background:var(--card2);color:var(--fg);border-bottom-left-radius:4px;border:1px solid var(--border)}
+.preview-card{align-self:flex-start;width:100%;max-width:460px;background:var(--accent-soft);border:1.5px solid var(--accent);border-radius:16px;padding:14px}
+.preview-card h4{margin:0 0 8px;font-size:15px}
+.warn{color:var(--warn);font-weight:700;font-size:13px;margin-top:6px}
+details.tool{align-self:flex-start;max-width:92%;font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:6px 10px}
+details.tool summary{cursor:pointer;font-weight:600}
+details.tool pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-all;font-size:11px}
+.voice-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border);margin-top:6px}
+.composer{display:flex;gap:8px;align-items:center}
+.mic-btn{width:46px;height:46px;border-radius:50%;border:1px solid var(--border);background:var(--card2);color:var(--fg);font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:.15s}
+.mic-btn:hover{border-color:var(--accent);transform:scale(1.04)}
+.mic-btn.live{background:var(--err);color:#fff;border-color:var(--err);animation:pulse 1.25s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}70%{box-shadow:0 0 0 14px rgba(220,38,38,0)}100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}}
+.side-col{display:flex;flex-direction:column;gap:12px}
+.cart-line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border);font-size:13px}
+.qty-ctrl{display:flex;align-items:center;gap:5px}
+.order-card{padding:10px;border-radius:12px;background:var(--card2);border:1px solid var(--border);margin-top:8px;font-size:13px}
+.steps{display:flex;gap:4px;margin:8px 0}
+.step{flex:1;height:6px;border-radius:99px;background:var(--border)}
+.step.done{background:var(--ok)}
+.scroll-area{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+.dish-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 13px;border:1px solid var(--border);border-radius:13px;background:var(--bg)}
+.pill{display:inline-block;font-size:11px;padding:3px 8px;border-radius:999px;background:var(--card2);border:1px solid var(--border);margin:2px 4px 2px 0;font-weight:600}
+.mcp-box{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:12px;font-size:13px}
+.code-pre{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;overflow:auto;max-height:220px;white-space:pre-wrap;word-break:break-word}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">🍛</div>
+      <div>
+        <h1>Twiggy Genie <span class="badge">Voice AI + MCP</span></h1>
+        <small>Speak or type in English, हिन्दी, Hinglish &amp; 9+ Indian languages — safe ordering via Streamable HTTP MCP</small>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="badge" id="liveBadge" style="display:none">● Live SSE + MCP</span>
+      <button class="btn sec sm" onclick="toggleTheme()">🌓 Theme</button>
+      <button class="btn sec sm" id="logoutBtn" hidden onclick="logout()">Log out</button>
+    </div>
+  </header>
+
+  <!-- SHARED GROUP ORDER GUEST VIEW (?group=...) -->
+  <section id="groupView" class="card auth-wrap" hidden>
+    <div class="hero-banner">
+      <h2>👥 Shared Group Order</h2>
+      <p id="groupMeta">Add your dishes to this shared cart. The host checks out safely with full diet/allergen checks.</p>
+    </div>
+    <label class="lbl">Your Name</label>
+    <input id="memberName" placeholder="e.g., Aarav" value="Friend">
+    <div style="margin-top:10px">
+      <b>Current Group Cart (<span id="groupTotal">₹0</span>)</b>
+      <div id="groupItems" style="margin-top:6px;font-size:13px;color:var(--muted)">No items yet</div>
+    </div>
+    <label class="lbl" style="margin-top:14px">Add Dishes (<span id="groupRestLabel">Open restaurants</span>)</label>
+    <div id="groupDishes" class="menu-list" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button class="btn sec sm" onclick="location.href='/'">← Back to Main App</button>
+      <button class="btn sm" onclick="loadGroupView()">↻ Refresh Group Cart</button>
+    </div>
+  </section>
+
+  <!-- AUTH SCREEN -->
+  <section id="auth" class="card auth-wrap">
+    <div class="hero-banner">
+      <h2>Welcome to Twiggy Genie ✨</h2>
+      <p>Your multilingual AI food concierge backed by a per-user Streamable HTTP MCP server &amp; deterministic safety guardrails.</p>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="tabLogin" onclick="setAuthMode('login')">Log in</button>
+      <button class="tab" id="tabSignup" onclick="setAuthMode('signup')">Sign up</button>
+    </div>
+    <label class="lbl">Email</label>
+    <input id="email" type="email" placeholder="you@example.com">
+    <label class="lbl">Password (8+ chars)</label>
+    <input id="password" type="password" placeholder="••••••••">
+
+    <div id="signupFields" hidden>
+      <label class="lbl">Delivery Address</label>
+      <input id="address" placeholder="Indiranagar 100ft Road">
+      <div class="row2">
+        <div>
+          <label class="lbl">City</label>
+          <select id="city">
+            <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
+            <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Diet</label>
+          <select id="diet">
+            <option value="veg">Veg</option><option value="jain">Jain</option>
+            <option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option>
+          </select>
+        </div>
+      </div>
+      <label class="lbl">Allergens (click or type comma-separated)</label>
+      <div class="chips" id="allergyChips"></div>
+      <input id="allergens" style="margin-top:6px" placeholder="peanut, dairy, shellfish">
+      <label class="lbl">Budget Cap (₹, defaults to ₹500)</label>
+      <input id="budget" type="number" value="500">
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn" style="flex:1" onclick="submitAuth()" id="authBtn">Log in</button>
+      <button class="btn ok" onclick="demoLogin()">⚡ Instant Demo (1-Click)</button>
+    </div>
+    <p id="err" style="color:var(--err);font-size:13px;margin:8px 0 0"></p>
+  </section>
+
+  <!-- MAIN WORKSPACE -->
+  <main id="app" class="grid" hidden>
+    <section class="card main-pane">
+      <div class="nav-tabs">
+        <button class="btn sm" id="btnChatView" onclick="setView('chat')">🤖 AI Command Bot</button>
+        <button class="btn sec sm" id="btnBrowseView" onclick="setView('browse')">🍽️ Safe Menu</button>
+        <button class="btn sec sm" id="btnMcpView" onclick="setView('mcp')">🔌 MCP Live Studio</button>
+        <button class="btn sec sm" onclick="clearChat()" style="margin-left:auto">🗑️ Clear Chat</button>
+      </div>
+
+      <!-- HONEST EXECUTION STEP BAR -->
+      <div class="step-strip">
+        <div class="step-node" id="st-intent"><b>1. Intent &amp; Language</b><span>Ready for command</span></div>
+        <div class="step-node" id="st-safety"><b>2. Safety Guardrails</b><span>Diet, allergies &amp; budget</span></div>
+        <div class="step-node" id="st-mcp"><b>3. MCP Tool Execution</b><span>8 typed tools on /mcp</span></div>
+        <div class="step-node" id="st-order"><b>4. Order Confirmation</b><span>2-step single-use confirm</span></div>
+      </div>
+
+      <!-- TAB 1: GENIE AI BOT -->
+      <div id="chatView" style="display:flex;flex-direction:column;flex:1;min-height:0">
+        <div class="chips" id="starterChips" style="margin-bottom:8px"></div>
+        <div id="log"></div>
+
+        <div class="voice-bar">
+          <select id="lang" style="width:auto;padding:6px 10px;font-size:13px">
+            <option value="en-IN">Auto / Hinglish (en-IN)</option>
+            <option value="hi-IN">हिन्दी (hi-IN)</option>
+            <option value="bn-IN">বাংলা (bn-IN)</option>
+            <option value="ta-IN">தமிழ் (ta-IN)</option>
+            <option value="te-IN">తెలుగు (te-IN)</option>
+            <option value="mr-IN">मराठी (mr-IN)</option>
+            <option value="gu-IN">ગુજરાતી (gu-IN)</option>
+            <option value="kn-IN">ಕನ್ನಡ (kn-IN)</option>
+            <option value="ml-IN">മലയാളം (ml-IN)</option>
+            <option value="pa-IN">ਪੰਜਾਬੀ (pa-IN)</option>
+            <option value="ur-IN">اردو (ur-IN)</option>
+            <option value="en-US">English (en-US)</option>
+          </select>
+          <label style="font-size:13px;display:flex;align-items:center;gap:4px;cursor:pointer">
+            <input type="checkbox" id="voiceOut" checked style="width:auto"> 🔊 Speak Reply
+          </label>
+          <label style="font-size:13px;display:flex;align-items:center;gap:4px;cursor:pointer">
+            <input type="checkbox" id="autoSend" checked style="width:auto"> ⚡ Auto-send Mic
+          </label>
+          <span id="micStatus" style="font-size:12px;color:var(--accent);font-weight:600;margin-left:auto"></span>
+        </div>
+
+        <div class="composer">
+          <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Talk in English, Hindi, Hinglish, or your native language">🎤</button>
+          <input id="text" placeholder="Command Genie in English, हिन्दी, Hinglish, বাংলা, தமிழ்..." onkeydown="if(event.key==='Enter')ask()">
+          <button class="btn" id="sendBtn" onclick="ask()">Send</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: BROWSE SAFE MENU -->
+      <div id="browseView" hidden style="display:flex;flex-direction:column;flex:1;min-height:0">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <input id="bq" placeholder="Search safe dishes or restaurants..." style="flex:2;min-width:160px" onkeydown="if(event.key==='Enter')browse()">
+          <input id="bmax" type="number" placeholder="Max ₹" style="width:95px">
+          <select id="bcuisine" style="width:145px">
+            <option value="">All Cuisines</option>
+            <option>South Indian</option><option>North Indian</option><option>Biryani</option>
+            <option>Chinese</option><option>Street Food</option><option>Desserts</option>
+            <option>Healthy</option><option>Seafood</option>
+          </select>
+          <button class="btn sm" onclick="browse()">Search</button>
+        </div>
+        <div id="menuList" class="scroll-area"></div>
+      </div>
+
+      <!-- TAB 3: BUILT-IN MCP LIVE STUDIO -->
+      <div id="mcpView" hidden class="scroll-area">
+        <div class="mcp-box">
+          <b>🔌 MCP Kya Hai &amp; Ye Kaise Kaam Karta Hai?</b>
+          <p style="margin:6px 0;color:var(--muted)">
+            <b>MCP (Model Context Protocol)</b> ek universal AI plug hai. Yahan niche aap seedhe live <code>/mcp</code> Streamable HTTP server ko test kar sakte hain (aapke personal Bearer token ke saath) — koi extra terminal nahi chahiye!
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+            <span class="pill" id="mcpEndpointPill">Endpoint: /mcp</span>
+            <button class="btn sm" onclick="loadMcpTools()">🔄 Refresh Tools from /mcp</button>
+            <button class="btn sec sm" onclick="copyClaudeConfig()">📋 Copy Claude / Cursor JSON</button>
+          </div>
+        </div>
+
+        <div class="mcp-box">
+          <div class="row2">
+            <div>
+              <label class="lbl">Select MCP Tool (Live from <code>tools/list</code>)</label>
+              <select id="mcpToolSel" onchange="selectMcpTool()"></select>
+              <p id="mcpToolDesc" style="font-size:12px;color:var(--muted);margin:6px 0"></p>
+            </div>
+            <div>
+              <label class="lbl">JSON Arguments</label>
+              <textarea id="mcpArgs" rows="4" style="font-family:monospace;font-size:12px">{}</textarea>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+            <button class="btn ok sm" onclick="runMcpTool()">▶ Call MCP Tool (<code>tools/call</code>)</button>
+            <span id="mcpStatus" style="font-size:12px;color:var(--muted)"></span>
+          </div>
+          <label class="lbl" style="margin-top:10px">Live Streamable HTTP JSON-RPC Response:</label>
+          <pre id="mcpOut" class="code-pre">Select a tool above and click "Call MCP Tool" to test /mcp live.</pre>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side-col">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0;font-size:15px">🛡️ Active Guardrails</h3>
+          <button class="btn sec sm" onclick="copyMcpInfo()" id="copyTokBtn">Copy MCP Token</button>
+        </div>
+        <div id="profileBox" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <h3 style="margin:0;font-size:15px">🛒 Cart</h3>
+          <div style="display:flex;gap:6px">
+            <button class="btn sec sm" onclick="createGroupLink()" title="Create a shared group order link">👥 Group Link</button>
+            <button class="btn sec sm" onclick="clearCart()">Clear</button>
+          </div>
+        </div>
+        <div id="groupHostBox" hidden style="margin-top:8px;padding:8px;border-radius:10px;background:var(--accent-soft);font-size:12px">
+          <div id="groupHostText"></div>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <button class="btn ok sm" onclick="importGroupCart()">⬇️ Import Group Cart</button>
+            <button class="btn sec sm" onclick="copyActiveGroupLink()">Copy Link</button>
+          </div>
+        </div>
+        <div id="cartBox" style="margin-top:8px;font-size:13px">Empty</div>
+        <button class="btn ok" id="previewBtn" hidden style="width:100%;margin-top:10px" onclick="previewFromUi()">Preview &amp; Confirm Order</button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0;font-size:15px">📦 Live Orders <small style="font-weight:500;color:var(--ok)">(SSE)</small></h3>
+          <button class="btn sec sm" onclick="loadOrders()">↻</button>
+        </div>
+        <div id="ordersBox" style="margin-top:6px;font-size:13px;color:var(--muted)">No orders yet</div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const ALLERGENS=["peanut","dairy","gluten","egg","soy","tree_nut","shellfish"];
+const MCP_PRESETS={
+  search_restaurants:{query:"spicy",max_price:300,limit:3},
+  get_menu:{restaurant_id:"R001"},
+  add_to_cart:{dish_id:"D0001",quantity:1},
+  view_cart:{},
+  preview_order:{},
+  place_order:{confirmation_id:"PASTE_FROM_PREVIEW"},
+  track_order:{order_id:"PASTE_ORDER_ID"},
+  cancel_order:{order_id:"PASTE_ORDER_ID"}
+};
+let token=localStorage.getItem("twiggy_token")||"", authMode="login", busy=false, recognition=null, listening=false, mediaRec=null, audioChunks=[], mcpTools=[], sseAbort=null, activeStreamMsg=null, activeGroupId=new URLSearchParams(location.search).get("group")||"";
+
+function timeOfDayStarter(){
+  const h=new Date().getHours();
+  if(h>=6&&h<11)return ["⏰ Breakfast Pick","Suggest a light healthy breakfast under 300"];
+  if(h>=11&&h<16)return ["⏰ Lunch Pick","Order a popular lunch dish under 350"];
+  if(h>=16&&h<19)return ["⏰ Snacks Pick","Order tasty evening snacks under 250"];
+  if(h>=19&&h<23)return ["⏰ Dinner Pick","Order something spicy for dinner under 350"];
+  return ["⏰ Late Night","Order fast-ETA comfort food available right now"];
+}
+
+function initUi(){
+  if(activeGroupId){
+    $("auth").hidden=true;$("groupView").hidden=false;
+    loadGroupView();return;
+  }
+  ALLERGENS.forEach(a=>{
+    const c=document.createElement("span");c.className="chip";c.textContent=a;
+    c.onclick=()=>{c.classList.toggle("on");syncAllergyInput()};$("allergyChips").append(c);
+  });
+  const starters=[
+    timeOfDayStarter(),
+    ["Spicy veg < ₹300","Order something spicy under 300 in 30 mins"],
+    ["Hinglish","Bhai koi mast spicy veg khana 300 ke andar order karo"],
+    ["हिन्दी","बिना मूंगफली के कोई अच्छा और हल्का खाना ऑर्डर करो"],
+    ["বাংলা","ঝাল নিরামিষ খাবার দেখাও ৩০০ টাকার মধ্যে"],
+    ["தமிழ்","300 ரூபாய்க்குள் காரமான சைவ உணவு வேண்டும்"],
+    ["Order My Usual","Order my usual"]
+  ];
+  starters.forEach(([label,prompt])=>{
+    const c=document.createElement("span");c.className="chip";c.textContent=label;
+    c.onclick=()=>{$("text").value=prompt;ask(prompt)};$("starterChips").append(c);
+  });
+  $("mcpEndpointPill").textContent="Endpoint: "+location.origin+"/mcp";
+  if(token)restoreSession();
+}
+
+function syncAllergyInput(){
+  $("allergens").value=[...$("allergyChips").querySelectorAll(".chip.on")].map(x=>x.textContent).join(", ");
+}
+function setAuthMode(m){
+  authMode=m;$("tabLogin").classList.toggle("active",m==="login");$("tabSignup").classList.toggle("active",m==="signup");
+  $("signupFields").hidden=(m==="login");$("authBtn").textContent=m==="login"?"Log in":"Create account";$("err").textContent="";
+}
+function toggleTheme(){
+  const dark=document.body.classList.contains("dark");
+  document.body.classList.remove("dark","light");document.body.classList.add(dark?"light":"dark");
+}
+const hdrs=()=>({"Content-Type":"application/json",Authorization:"Bearer "+token});
+
+async function submitAuth(){
+  $("err").textContent="";
+  const b={email:$("email").value.trim(),password:$("password").value};
+  if(authMode==="signup"){
+    b.address=$("address").value.trim();b.city=$("city").value;b.diet=$("diet").value;
+    b.allergens=$("allergens").value.split(",").map(s=>s.trim()).filter(Boolean);
+    b.budget=$("budget").value.trim()?Number($("budget").value):500;
+  }
+  try{
+    const r=await fetch("/api/"+authMode,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+    const d=await r.json();
+    if(!d.token)return $("err").textContent=d.error||"Auth failed";
+    enterApp(d.token,d.profile);
+  }catch(e){$("err").textContent="Network error"}
+}
+
+async function demoLogin(){
+  $("err").textContent="";
+  const r=await fetch("/api/eval/token",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({diet:"veg",allergens:["peanut"],city:"Bengaluru",budget:500,address:"Indiranagar, Bengaluru"})});
+  const d=await r.json();
+  if(!d.token)return $("err").textContent=d.error||"Demo failed";
+  enterApp(d.token,d.profile);
+}
+
+async function restoreSession(){
+  try{
+    const r=await fetch("/api/profile",{headers:hdrs()});
+    if(!r.ok){localStorage.removeItem("twiggy_token");token="";return}
+    enterApp(token,await r.json());
+  }catch(e){}
+}
+
+async function enterApp(tok,profile){
+  token=tok;localStorage.setItem("twiggy_token",tok);
+  $("auth").hidden=true;$("app").hidden=false;$("logoutBtn").hidden=false;$("liveBadge").style.display="inline-block";
+  renderProfile(profile);
+  await Promise.all([loadHistory(),loadCart(),loadOrders(),browse(),loadMcpTools()]);
+  startOrderSse();
+}
+
+function logout(){
+  localStorage.removeItem("twiggy_token");token="";if(sseAbort)sseAbort.abort();
+  $("app").hidden=true;$("auth").hidden=false;$("logoutBtn").hidden=true;$("liveBadge").style.display="none";$("log").textContent="";
+}
+
+function renderProfile(p){
+  const box=$("profileBox");box.textContent="";
+  [["City",p.city],["Diet",p.diet.toUpperCase()],["Allergies",(p.allergens&&p.allergens.length)?p.allergens.join(", "):"None"],
+   ["Budget","₹"+(p.budget||500)]].forEach(([k,v])=>{
+    const s=document.createElement("span");s.className="pill";s.textContent=`${k}: ${v}`;box.append(s);
+  });
+}
+
+function setView(v){
+  $("chatView").hidden=(v!=="chat");$("browseView").hidden=(v!=="browse");$("mcpView").hidden=(v!=="mcp");
+  $("btnChatView").classList.toggle("sec",v!=="chat");
+  $("btnBrowseView").classList.toggle("sec",v!=="browse");
+  $("btnMcpView").classList.toggle("sec",v!=="mcp");
+  if(v==="mcp"&&!mcpTools.length)loadMcpTools();
+}
+
+function highlightStep(stepName,detail){
+  ["st-intent","st-safety","st-mcp","st-order"].forEach(id=>$(id).classList.remove("active"));
+  let target="st-intent";
+  if(stepName.includes("Safety"))target="st-safety";
+  else if(stepName.includes("MCP"))target="st-mcp";
+  else if(stepName.includes("Order"))target="st-order";
+  const el=$(target);el.classList.add("active");
+  el.querySelector("span").textContent=detail||"Working...";
+}
+
+function appendMsg(text,role){
+  const e=document.createElement("div");e.className="msg "+(role==="user"?"u":"a");
+  e.textContent=text;$("log").append(e);$("log").scrollTop=1e9;return e;
+}
+
+async function loadHistory(){
+  $("log").textContent="";
+  const h=await(await fetch("/api/history",{headers:hdrs()})).json();
+  if(!h.length)appendMsg("Namaste! Main Genie hoon — bolkar ya likhkar apna command dein (English, हिन्दी, Hinglish, বাংলা, தமிழ், etc.). Main aapke behalf par search, cart edit, order preview aur tracking sab karunga!","assistant");
+  else h.forEach(m=>appendMsg(m.content,m.role));
+}
+
+async function clearChat(){
+  await fetch("/api/history/clear",{method:"POST",headers:hdrs()});
+  await loadHistory();
+}
+
+async function loadCart(){
+  const c=await(await fetch("/api/cart",{headers:hdrs()})).json();
+  const box=$("cartBox");box.textContent="";
+  if(!c.items||!c.items.length){box.textContent="Empty";$("previewBtn").hidden=true;return}
+  if(c.restaurant_name){const h=document.createElement("div");h.style.fontWeight="700";h.style.marginBottom="6px";h.textContent=c.restaurant_name;box.append(h)}
+  c.items.forEach(i=>{
+    const row=document.createElement("div");row.className="cart-line";
+    const left=document.createElement("div");left.textContent=`${i.name} (₹${i.price})`;
+    const ctrl=document.createElement("div");ctrl.className="qty-ctrl";
+    const m=document.createElement("button");m.className="btn sec sm";m.textContent="-";m.onclick=()=>cartDelta(i.dish_id,-1);
+    const q=document.createElement("span");q.textContent=i.quantity;
+    const p=document.createElement("button");p.className="btn sec sm";p.textContent="+";p.onclick=()=>cartDelta(i.dish_id,1);
+    ctrl.append(m,q,p);row.append(left,ctrl);box.append(row);
+  });
+  const tot=document.createElement("div");tot.style.fontWeight="800";tot.style.marginTop="8px";tot.textContent=`Total: ₹${c.total}`;
+  box.append(tot);$("previewBtn").hidden=false;
+}
+
+async function cartDelta(dish_id,quantity){
+  const r=await fetch("/api/cart",{method:"POST",headers:hdrs(),body:JSON.stringify({dish_id,quantity})});
+  const d=await r.json();if(d.error)appendMsg("⚠️ "+d.error,"assistant");
+  await loadCart();
+}
+async function clearCart(){await fetch("/api/cart",{method:"POST",headers:hdrs(),body:JSON.stringify({clear:true})});await loadCart()}
+
+async function previewFromUi(){
+  const r=await fetch("/api/orders/preview",{method:"POST",headers:hdrs(),body:"{}"});
+  const v=await r.json();if(v.error)return appendMsg("⚠️ "+v.error,"assistant");
+  renderPreviewCard(v,true);
+}
+
+function renderPreviewCard(v,directApi=false){
+  const card=document.createElement("div");card.className="preview-card";
+  const h=document.createElement("h4");h.textContent=`🧾 Order Preview${v.restaurant_name?" · "+v.restaurant_name:""}`;card.append(h);
+  v.items.forEach(i=>{const line=document.createElement("div");line.textContent=`${i.quantity} × ${i.name} — ₹${i.price*i.quantity}`;card.append(line)});
+  const tot=document.createElement("div");tot.style.fontWeight="800";tot.style.marginTop="6px";tot.textContent=`Total ₹${v.total} · ETA ~${v.eta_minutes} min`;card.append(tot);
+  (v.warnings||[]).forEach(w=>{const wd=document.createElement("div");wd.className="warn";wd.textContent="⚠️ "+w;card.append(wd)});
+  const row=document.createElement("div");row.style.display="flex";row.style.gap="8px";row.style.marginTop="10px";
+  const yesB=document.createElement("button");yesB.className="btn ok sm";yesB.textContent="✅ Yes, Place Order";
+  yesB.onclick=async()=>{
+    yesB.disabled=true;
+    if(directApi){
+      const over=(v.warnings&&v.warnings.length>0);
+      const r=await fetch("/api/orders",{method:"POST",headers:hdrs(),body:JSON.stringify({confirmation_id:v.confirmation_id,user_approved_over_limit:over})});
+      const o=await r.json();
+      if(o.error)appendMsg("⚠️ "+o.error,"assistant");
+      else appendMsg(`✅ Order ${o.order_id} placed! Total ₹${o.total}, ETA ~${o.eta_minutes} min.`,"assistant");
+      await Promise.all([loadCart(),loadOrders()]);
+    }else{await ask("yes")}
+    card.remove();
+  };
+  const noB=document.createElement("button");noB.className="btn sec sm";noB.textContent="✏️ Edit";
+  noB.onclick=()=>{card.remove();$("text").focus()};
+  row.append(yesB,noB);card.append(row);$("log").append(card);$("log").scrollTop=1e9;
+}
+
+function renderOrders(orders){
+  const box=$("ordersBox");box.textContent="";
+  if(!Array.isArray(orders)||!orders.length){box.textContent="No orders yet";return}
+  const steps=["PLACED","ACCEPTED","PREPARING","OUT_FOR_DELIVERY","DELIVERED"];
+  orders.slice(0,5).forEach(o=>{
+    const card=document.createElement("div");card.className="order-card";
+    const top=document.createElement("div");top.style.display="flex";top.style.justifyContent="space-between";top.style.alignItems="center";
+    const idb=document.createElement("b");idb.textContent=`${o.order_id} · ₹${o.total}`;
+    const st=document.createElement("span");st.className="badge";st.textContent=o.status;
+    top.append(idb,st);card.append(top);
+    if(o.restaurant_name){const rn=document.createElement("div");rn.style.color="var(--muted)";rn.textContent=o.restaurant_name;card.append(rn)}
+    if(o.status!=="CANCELLED"){
+      const bar=document.createElement("div");bar.className="steps";const idx=steps.indexOf(o.status);
+      steps.forEach((_,i)=>{const s=document.createElement("div");s.className="step"+(i<=idx?" done":"");bar.append(s)});
+      card.append(bar);
+    }
+    if(o.status==="PLACED"||o.status==="ACCEPTED"){
+      const cb=document.createElement("button");cb.className="btn danger sm";cb.textContent="Cancel Order";
+      cb.onclick=async()=>{await fetch(`/api/orders/${o.order_id}/cancel`,{method:"POST",headers:hdrs(),body:"{}"});loadOrders()};
+      card.append(cb);
+    }
+    box.append(card);
+  });
+}
+
+async function loadOrders(){
+  if(!token)return;
+  renderOrders(await(await fetch("/api/orders",{headers:hdrs()})).json());
+}
+
+async function startOrderSse(){
+  if(sseAbort)sseAbort.abort();
+  sseAbort=new AbortController();
+  try{
+    const r=await fetch("/api/orders/stream",{headers:{Authorization:"Bearer "+token},signal:sseAbort.signal});
+    if(!r.ok||!r.body)return;
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
+    for(;;){
+      const{value,done}=await rd.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const chunks=buf.split("\n\n");buf=chunks.pop();
+      chunks.forEach(c=>{
+        const line=c.split("\n").find(l=>l.startsWith("data: "));
+        if(line)renderOrders(JSON.parse(line.slice(6)));
+      });
+    }
+  }catch(e){}
+}
+
+async function browse(){
+  const p=new URLSearchParams();
+  if($("bq").value.trim())p.set("query",$("bq").value.trim());
+  if($("bmax").value.trim())p.set("max_price",$("bmax").value.trim());
+  if($("bcuisine").value)p.set("cuisine",$("bcuisine").value);
+  const dishes=await(await fetch("/api/search?"+p.toString(),{headers:hdrs()})).json();
+  const list=$("menuList");list.textContent="";
+  if(!dishes.length){list.textContent="No matching safe dishes found.";return}
+  dishes.slice(0,30).forEach(d=>{
+    const row=document.createElement("div");row.className="dish-row";
+    const info=document.createElement("div");
+    const title=document.createElement("div");title.style.fontWeight="700";title.textContent=`${d.name} · ₹${d.price}`;
+    const meta=document.createElement("div");meta.style.fontSize="12px";meta.style.color="var(--muted)";
+    meta.textContent=`${d.veg_type.toUpperCase()} · Spice ${d.spice_level}/5 · ★ ${d.rating} · ~${d.eta_minutes}m${d.allergens.length?" · Contains: "+d.allergens.join(", "):""}`;
+    info.append(title,meta);
+    const addB=document.createElement("button");addB.className="btn sm";addB.textContent="+ Add";
+    addB.onclick=async()=>{await cartDelta(d.id,1)};
+    row.append(info,addB);list.append(row);
+  });
+}
+
+function detectSpeakLang(text){
+  if(/[\u0900-\u097F]/.test(text))return "hi-IN";
+  if(/[\u0980-\u09FF]/.test(text))return "bn-IN";
+  if(/[\u0B80-\u0BFF]/.test(text))return "ta-IN";
+  if(/[\u0C00-\u0C7F]/.test(text))return "te-IN";
+  if(/[\u0A80-\u0AFF]/.test(text))return "gu-IN";
+  if(/[\u0C80-\u0CFF]/.test(text))return "kn-IN";
+  if(/[\u0D00-\u0D7F]/.test(text))return "ml-IN";
+  if(/[\u0A00-\u0A7F]/.test(text))return "pa-IN";
+  if(/[\u0600-\u06FF]/.test(text))return "ur-IN";
+  return $("lang").value||"en-IN";
+}
+
+function speakText(text){
+  if(!$("voiceOut").checked||!("speechSynthesis" in window))return;
+  speechSynthesis.cancel();
+  const clean=text.replace(/[\u{1F300}-\u{1FAFF}✅⚠️🎤🔴🔊🍛🛒📦🧾✏️🔌🛡️🧭]/gu,"").replace(/[*_`#]/g,"").trim();
+  if(!clean)return;
+  const u=new SpeechSynthesisUtterance(clean);
+  u.lang=detectSpeakLang(clean);
+  const voices=speechSynthesis.getVoices();
+  const match=voices.find(v=>v.lang.toLowerCase()===u.lang.toLowerCase())||voices.find(v=>v.lang.startsWith(u.lang.split("-")[0]));
+  if(match)u.voice=match;
+  speechSynthesis.speak(u);
+}
+
+function showEvent(e){
+  if(e.type==="step"){highlightStep(e.step,e.detail)}
+  else if(e.type==="reply_delta"){
+    if(!activeStreamMsg)activeStreamMsg=appendMsg("","assistant");
+    activeStreamMsg.textContent+=e.delta;$("log").scrollTop=1e9;
+  }
+  else if(e.type==="reply"){
+    if(activeStreamMsg){activeStreamMsg.textContent=e.text;activeStreamMsg=null}
+    else appendMsg(e.text,"assistant");
+    speakText(e.text);
+  }
+  else if(e.type==="preview"){renderPreviewCard(e.preview,false)}
+  else if(e.type==="order"){loadOrders();loadCart()}
+  else if(e.type==="tool"){
+    const det=document.createElement("details");det.className="tool";
+    const sum=document.createElement("summary");sum.textContent="🔧 "+e.name;
+    const pre=document.createElement("pre");pre.textContent=JSON.stringify({args:e.args,result:e.result},null,2).slice(0,900);
+    det.append(sum,pre);$("log").append(det);$("log").scrollTop=1e9;
+    if(e.name==="set_restriction"){fetch("/api/profile",{headers:hdrs()}).then(r=>r.json()).then(renderProfile)}
+    loadCart();
+  }
+}
+
+async function ask(forced){
+  const t=(forced!==undefined?forced:$("text").value).trim();
+  if(!t||busy)return;
+  busy=true;$("sendBtn").disabled=true;activeStreamMsg=null;if(forced===undefined)$("text").value="";
+  appendMsg(t,"user");highlightStep("Intent","Understanding command...");
+  try{
+    const r=await fetch("/api/chat",{method:"POST",headers:hdrs(),body:JSON.stringify({text:t})});
+    if(!r.ok){
+      const err=await r.json().catch(()=>({error:"Request error"}));
+      appendMsg("⚠️ "+(err.error||"Request failed"),"assistant");
+    }else{
+      const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
+      for(;;){
+        const{value,done}=await rd.read();if(done)break;
+        buf+=dec.decode(value,{stream:true});const lines=buf.split("\n");buf=lines.pop();
+        lines.filter(Boolean).forEach(l=>showEvent(JSON.parse(l)));
+      }
+      if(buf.trim())showEvent(JSON.parse(buf));
+    }
+  }catch(e){appendMsg("Connection problem, please try again.","assistant")}
+  busy=false;$("sendBtn").disabled=false;loadCart();loadOrders();
+}
+
+function stopMic(){
+  listening=false;$("micBtn").classList.remove("live");$("micBtn").textContent="🎤";$("micStatus").textContent="";
+  if(recognition){try{recognition.stop()}catch(e){}recognition=null}
+  if(mediaRec&&mediaRec.state!=="inactive"){try{mediaRec.stop()}catch(e){}}
+}
+
+async function toggleMic(){
+  if("speechSynthesis" in window)speechSynthesis.cancel();
+  if(listening){stopMic();return}
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(R){
+    recognition=new R();recognition.lang=$("lang").value;recognition.interimResults=true;recognition.continuous=false;
+    listening=true;$("micBtn").classList.add("live");$("micBtn").textContent="⏹";$("micStatus").textContent="Listening...";
+    let finalTxt="";
+    recognition.onresult=e=>{
+      let interim="";
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        if(e.results[i].isFinal)finalTxt+=e.results[i][0].transcript+" ";
+        else interim+=e.results[i][0].transcript;
+      }
+      $("text").value=(finalTxt+interim).trim();
+    };
+    recognition.onerror=e=>{$("micStatus").textContent="Mic error: "+e.error;stopMic()};
+    recognition.onend=()=>{
+      const spoken=$("text").value.trim();stopMic();
+      if(spoken&&$("autoSend").checked)ask(spoken);
+    };
+    recognition.start();
+    return;
+  }
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return appendMsg("Microphone is not available in this browser.","assistant");
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    audioChunks=[];mediaRec=new MediaRecorder(stream);listening=true;
+    $("micBtn").classList.add("live");$("micBtn").textContent="⏹";$("micStatus").textContent="Recording (tap to send)...";
+    mediaRec.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data)};
+    mediaRec.onstop=async()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      const blob=new Blob(audioChunks,{type:mediaRec.mimeType||"audio/webm"});
+      $("micStatus").textContent="Transcribing...";
+      const fd=new FormData();fd.append("audio",blob,"voice.webm");fd.append("lang",$("lang").value);
+      const res=await fetch("/api/transcribe",{method:"POST",headers:{Authorization:"Bearer "+token},body:fd});
+      const d=await res.json();$("micStatus").textContent="";
+      if(d.text){$("text").value=d.text;if($("autoSend").checked)ask(d.text)}
+      else if(d.error)appendMsg("⚠️ "+d.error,"assistant");
+    };
+    mediaRec.start();
+  }catch(e){appendMsg("Mic permission denied.","assistant");stopMic()}
+}
+
+// Group ordering helpers
+let hostedGroupId="";
+async function createGroupLink(){
+  const g=await(await fetch("/api/group",{method:"POST",headers:hdrs(),body:"{}"})).json();
+  if(g.error)return appendMsg("⚠️ "+g.error,"assistant");
+  hostedGroupId=g.group_id;
+  const link=location.origin+"/?group="+hostedGroupId;
+  $("groupHostBox").hidden=false;
+  $("groupHostText").textContent="Group link ready ("+g.city+"): "+link;
+  try{await navigator.clipboard.writeText(link)}catch(e){}
+}
+function copyActiveGroupLink(){
+  if(!hostedGroupId)return;
+  const link=location.origin+"/?group="+hostedGroupId;
+  navigator.clipboard.writeText(link).catch(()=>prompt("Share this link:",link));
+}
+async function importGroupCart(){
+  if(!hostedGroupId)return;
+  const r=await fetch(`/api/group/${hostedGroupId}/import`,{method:"POST",headers:hdrs(),body:"{}"});
+  const d=await r.json();
+  if(d.error)return appendMsg("⚠️ "+d.error,"assistant");
+  await loadCart();
+  appendMsg("✅ Imported group items into your cart! Review and confirm when ready.","assistant");
+}
+async function loadGroupView(){
+  const r=await fetch(`/api/group/${activeGroupId}?include_menu=1`);
+  const g=await r.json();
+  if(g.error){$("groupMeta").textContent=g.error;return}
+  $("groupMeta").textContent=`City: ${g.city}${g.restaurant_name?" · Restaurant locked to "+g.restaurant_name:" · Pick any open restaurant"}`;
+  $("groupTotal").textContent="₹"+g.total;
+  $("groupRestLabel").textContent=g.restaurant_name||("Open restaurants in "+g.city);
+  const ib=$("groupItems");ib.textContent="";
+  if(!g.items.length)ib.textContent="No items yet — add yours below!";
+  else g.items.forEach(it=>{
+    const d=document.createElement("div");d.textContent=`${it.member_name}: ${it.quantity} × ${it.name} (₹${it.price*it.quantity})`;ib.append(d);
+  });
+  const dl=$("groupDishes");dl.textContent="";
+  (g.dishes||[]).forEach(d=>{
+    const row=document.createElement("div");row.className="dish-row";
+    const info=document.createElement("div");
+    info.innerHTML="";
+    const t=document.createElement("div");t.style.fontWeight="700";t.textContent=`${d.name} · ₹${d.price}`;
+    const m=document.createElement("div");m.style.fontSize="12px";m.style.color="var(--muted)";m.textContent=`${d.restaurant_name} · ${d.veg_type.toUpperCase()}`;
+    info.append(t,m);
+    const b=document.createElement("button");b.className="btn sm";b.textContent="+ Add";
+    b.onclick=async()=>{
+      const res=await fetch(`/api/group/${activeGroupId}/items`,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({member_name:$("memberName").value||"Friend",dish_id:d.id,quantity:1})});
+      const out=await res.json();if(out.error)alert(out.error);else loadGroupView();
+    };
+    row.append(info,b);dl.append(row);
+  });
+}
+
+// Built-in Streamable HTTP MCP Studio
+async function mcpRpc(method,params){
+  const r=await fetch("/mcp",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Accept":"application/json, text/event-stream","Authorization":"Bearer "+token},
+    body:JSON.stringify({jsonrpc:"2.0",id:Date.now(),method,params})
+  });
+  return await r.json();
+}
+async function loadMcpTools(){
+  try{
+    $("mcpStatus").textContent="Connecting to /mcp...";
+    const res=await mcpRpc("tools/list",{});
+    mcpTools=(res.result&&res.result.tools)||[];
+    const sel=$("mcpToolSel");sel.textContent="";
+    mcpTools.forEach(t=>{const o=document.createElement("option");o.value=t.name;o.textContent=t.name;sel.append(o)});
+    selectMcpTool();
+    $("mcpStatus").textContent=`Connected (${mcpTools.length} tools loaded from /mcp)`;
+  }catch(e){$("mcpStatus").textContent="Error loading /mcp tools"}
+}
+function selectMcpTool(){
+  const name=$("mcpToolSel").value;
+  const tool=mcpTools.find(t=>t.name===name);
+  if(!tool)return;
+  $("mcpToolDesc").textContent=tool.description||"";
+  $("mcpArgs").value=JSON.stringify(MCP_PRESETS[name]||{},null,2);
+}
+async function runMcpTool(){
+  const name=$("mcpToolSel").value;
+  let args={};
+  try{args=JSON.parse($("mcpArgs").value||"{}")}catch(e){return $("mcpOut").textContent="Invalid JSON in arguments box!"}
+  $("mcpStatus").textContent=`Calling ${name}...`;
+  const res=await mcpRpc("tools/call",{name,arguments:args});
+  $("mcpStatus").textContent="Done";
+  $("mcpOut").textContent=JSON.stringify(res,null,2);
+  loadCart();loadOrders();
+}
+async function copyClaudeConfig(){
+  const cfg=JSON.stringify({mcpServers:{"twiggy-genie":{url:location.origin+"/mcp",headers:{Authorization:"Bearer "+token}}}},null,2);
+  try{await navigator.clipboard.writeText(cfg);alert("Claude/Cursor MCP JSON copied to clipboard!")}catch(e){prompt("Copy MCP Config:",cfg)}
+}
+async function copyMcpInfo(){
+  try{await navigator.clipboard.writeText(token);$("copyTokBtn").textContent="Copied!";setTimeout(()=>$("copyTokBtn").textContent="Copy MCP Token",1600)}
+  catch(e){prompt("Your MCP Bearer Token (endpoint "+location.origin+"/mcp):",token)}
+}
+
+initUi();
+</script>
+</body>
+</html>

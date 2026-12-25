@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn genie:app --host 0.0.0.0 --port $PORT
+    disk:
+      name: twiggy-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.6
+      - key: DB_PATH
+        value: /var/data/twiggy.db
+      - key: MODEL
+        value: qwen/qwen3.8-27b
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: STEP_SECONDS
+        value: "30"
