@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextvars
 import datetime
 import json
 import os
@@ -123,6 +124,7 @@ USAGE: dict[str, float] = {
     "model_time_s": 0.0,
     "retry_wait_s": 0.0,
 }
+_INTERACTIVE = contextvars.ContextVar("interactive_chat", default=False)
 
 
 def meal_period_context() -> str:
@@ -141,9 +143,12 @@ def meal_period_context() -> str:
 async def llm(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
     if not KEY:
         raise RuntimeError("Missing API key: set GEMINI_API_KEY, GROQ_API_KEY, or OPENAI_API_KEY in .env")
+    is_interactive = _INTERACTIVE.get()
+    max_retries = 1 if is_interactive else 3
+    max_wait = 12.0 if is_interactive else 65.0
     async with httpx.AsyncClient(timeout=60) as client:
         r = None
-        for attempt in range(4):
+        for attempt in range(max_retries + 1):
             t0 = time.monotonic()
             temp = 0.2 if attempt == 0 else min(0.6, 0.2 + 0.15 * attempt)
             r = await client.post(
@@ -154,15 +159,16 @@ async def llm(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> di
             USAGE["model_time_s"] += time.monotonic() - t0
             if r.status_code == 400:
                 print(f"LLM 400 ({MODEL}):", r.text[:500])
-                if "tool_use_failed" in r.text and attempt < 3:
+                if "tool_use_failed" in r.text and attempt < max_retries:
                     await asyncio.sleep(1.0)
                     continue
                 break
-            if r.status_code not in (429, 503) or attempt == 3:
+            if r.status_code not in (429, 503) or attempt == max_retries:
                 break
             ra = r.headers.get("retry-after")
-            wait_s = max(float(ra) + 1.0 if ra and ra.replace(".", "", 1).isdigit() else 0.0, 10.0 * (attempt + 1))
-            wait_s = min(wait_s, 65.0)
+            wait_s = max(float(ra) + 1.0 if ra and ra.replace(".", "", 1).isdigit() else 0.0, 5.0 * (attempt + 1))
+            if wait_s > max_wait:
+                break
             USAGE["retry_wait_s"] += wait_s
             await asyncio.sleep(wait_s)
         assert r is not None
@@ -323,9 +329,9 @@ async def agent(token: str, text: str):
         for _ in range(10):
             sys_msg = (
                 f"{PROMPT}\n"
-                f"Local meal period: {meal_period_context()}\n"
-                f"User profile: {json.dumps(profile, ensure_ascii=False)}\n"
-                f"Session max_total cap: {s.get('cap')}"
+                f"Meal period: {meal_period_context()}\n"
+                f"Profile: {json.dumps(profile, ensure_ascii=False, separators=(',', ':'))}\n"
+                f"Session cap: {s.get('cap')}"
             )
             msg = await llm([{"role": "system", "content": sys_msg}, *history], tools)
             if not msg.get("tool_calls"):
@@ -401,7 +407,7 @@ async def agent(token: str, text: str):
                     {
                         "role": "tool",
                         "tool_call_id": tc["id"],
-                        "content": json.dumps(out, ensure_ascii=False)[:2800],
+                        "content": json.dumps(out, ensure_ascii=False, separators=(",", ":"))[:2200],
                     }
                 )
         async for ev in emit_reply("That took too many steps. Please tell me the dish or restaurant you want."):
@@ -539,21 +545,42 @@ async def app(scope, receive, send):
         return await JSONResponse({"error": "Empty message"}, 400)(scope, receive, send)
 
     async def stream():
+        q_ev: asyncio.Queue[str | None] = asyncio.Queue()
+
+        async def runner():
+            tok_ctx = _INTERACTIVE.set(True)
+            try:
+                async for event in agent(token, text):
+                    await q_ev.put(json.dumps(event, ensure_ascii=False) + "\n")
+            except BaseException as e:
+                SESSIONS.pop(uid, None)
+                err_s = repr(e)
+                print("agent error:", type(e).__name__, err_s[:200])
+                if "429" in err_s:
+                    msg_txt = "⏳ AI rate limit reached on this free API tier. Please wait 15–20 seconds and try again (or use 🍽️ Restaurants / 🍽️ Safe Menu to order directly!)."
+                else:
+                    msg_txt = "Genie could not reach the AI model right now. Check your API key/model and try again."
+                await q_ev.put(json.dumps({"type": "reply", "text": msg_txt}, ensure_ascii=False) + "\n")
+            finally:
+                _INTERACTIVE.reset(tok_ctx)
+                if uid in SESSIONS:
+                    trim(SESSIONS[uid]["history"])
+                await q_ev.put(None)
+
+        task = asyncio.create_task(runner())
         try:
-            async for event in agent(token, text):
-                yield json.dumps(event, ensure_ascii=False) + "\n"
-        except Exception as e:
-            SESSIONS.pop(uid, None)
-            print("agent error:", type(e).__name__)
-            yield json.dumps(
-                {
-                    "type": "reply",
-                    "text": "Genie could not reach the AI model right now. Check your API key in .env and try again.",
-                },
-                ensure_ascii=False,
-            ) + "\n"
-        if uid in SESSIONS:
-            trim(SESSIONS[uid]["history"])
+            while True:
+                try:
+                    item = await asyncio.wait_for(q_ev.get(), timeout=8.0)
+                except asyncio.TimeoutError:
+                    yield '{"type":"ping"}\n'
+                    continue
+                if item is None:
+                    break
+                yield item
+        finally:
+            if not task.done():
+                task.cancel()
 
     return await StreamingResponse(stream(), media_type="application/x-ndjson")(scope, receive, send)
 
