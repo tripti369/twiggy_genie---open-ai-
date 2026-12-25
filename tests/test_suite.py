@@ -295,3 +295,17 @@ def test_multilingual_confirmations_and_restrict_monotonicity():
     assert out["diet"] == "jain"
     assert out["max_total"] == 300
     assert out["allergens"] == ["dairy", "peanut"]
+    assert "IST" in genie.meal_period_context()
+
+
+def test_global_rate_limit_cannot_be_bypassed_by_minting_eval_tokens(monkeypatch):
+    monkeypatch.setenv("GLOBAL_LLM_RPM", "2")
+    server._RATE_BUCKETS.pop("global_llm_min:all", None)
+    t1 = _eval_tok(diet="veg", city="Bengaluru")
+    t2 = _eval_tok(diet="veg", city="Bengaluru")
+    t3 = _eval_tok(diet="veg", city="Bengaluru")
+    # Empty messages fail 400 after passing rate limit -> first 2 consume global budget, 3rd hits 429
+    assert httpx.post(f"{BASE_URL}/api/chat", headers={"Authorization": f"Bearer {t1}"}, json={"text": ""}).status_code == 400
+    assert httpx.post(f"{BASE_URL}/api/chat", headers={"Authorization": f"Bearer {t2}"}, json={"text": ""}).status_code == 400
+    assert httpx.post(f"{BASE_URL}/api/chat", headers={"Authorization": f"Bearer {t3}"}, json={"text": ""}).status_code == 429
+    server._RATE_BUCKETS.pop("global_llm_min:all", None)

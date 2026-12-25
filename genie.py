@@ -13,6 +13,7 @@ import os
 import re
 import time
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 import uvicorn
@@ -62,7 +63,7 @@ PROMPT = """You are Genie, Twiggy's friendly multilingual AI food ordering assis
 - Past orders ("my usual"): If the user asks for "my usual", "same as last time", or past orders, call get_past_orders first, then re-add safe items via add_to_cart and call preview_order.
 - Time-of-day awareness: Use the provided local meal period (breakfast/lunch/snacks/dinner/late-night) when giving general suggestions.
 - Fast dish lookup: search_restaurants already includes top matching_dishes (with dish id, name, price, eta_minutes), so you usually do NOT need to call get_menu across multiple restaurants.
-- Safety & budget rule: Whenever the user states an allergy, vegetarian/Jain diet, or a spending limit (e.g., "under 300"), call set_restriction FIRST before searching or adding.
+- Safety & budget rule: Whenever the user states an allergy, vegetarian/Jain diet, or a spending limit (e.g., "under 300"), call set_restriction FIRST (you may call set_restriction and search_restaurants together in the same turn to save a round-trip).
 - Allergen/diet/closed refusal: If a requested dish or cuisine violates their allergies/diet (e.g., prawn curry for shellfish allergy, egg fried rice for egg allergy, soy-containing Chinese food for soy allergy) or the requested restaurant is closed or unavailable, clearly explain why and offer safe open alternatives in their city. Never bypass safety rules.
 - Cart edits: add_to_cart ADDS quantity (use negative quantity to remove). To swap an item, check view_cart, remove the old item, then add the new item.
 - Confirmation flow: Once the cart matches what the user wants, ALWAYS call preview_order and ask the user for an explicit yes to place the order. You do NOT have place_order; the backend places the order only after an unambiguous whole-message confirmation.
@@ -125,16 +126,16 @@ USAGE: dict[str, float] = {
 
 
 def meal_period_context() -> str:
-    hour = datetime.datetime.now().hour
+    hour = datetime.datetime.now(ZoneInfo("Asia/Kolkata")).hour
     if 6 <= hour < 11:
-        return "Breakfast (06:00-11:00): great for dosa, idli, upma, healthy bowls"
+        return "Breakfast (06:00-11:00 IST): great for dosa, idli, upma, healthy bowls"
     if 11 <= hour < 16:
-        return "Lunch (11:00-16:00): great for biryani, thalis, light rice bowls, North/South Indian"
+        return "Lunch (11:00-16:00 IST): great for biryani, thalis, light rice bowls, North/South Indian"
     if 16 <= hour < 19:
-        return "Evening Snacks (16:00-19:00): great for chaat, street food, desserts, rolls"
+        return "Evening Snacks (16:00-19:00 IST): great for chaat, street food, desserts, rolls"
     if 19 <= hour < 23:
-        return "Dinner (19:00-23:00): great for curries, biryani, Chinese, paneer dishes"
-    return "Late Night (23:00-06:00): highlight fast-ETA open kitchens"
+        return "Dinner (19:00-23:00 IST): great for curries, biryani, Chinese, paneer dishes"
+    return "Late Night (23:00-06:00 IST): highlight fast-ETA open kitchens"
 
 
 async def llm(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
@@ -144,12 +145,19 @@ async def llm(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> di
         r = None
         for attempt in range(4):
             t0 = time.monotonic()
+            temp = 0.2 if attempt == 0 else min(0.6, 0.2 + 0.15 * attempt)
             r = await client.post(
                 URL,
                 headers={"Authorization": f"Bearer {KEY}"},
-                json={"model": MODEL, "messages": messages, "tools": tools, "temperature": 0.2},
+                json={"model": MODEL, "messages": messages, "tools": tools, "temperature": temp},
             )
             USAGE["model_time_s"] += time.monotonic() - t0
+            if r.status_code == 400:
+                print(f"LLM 400 ({MODEL}):", r.text[:500])
+                if "tool_use_failed" in r.text and attempt < 3:
+                    await asyncio.sleep(1.0)
+                    continue
+                break
             if r.status_code not in (429, 503) or attempt == 3:
                 break
             ra = r.headers.get("retry-after")
@@ -279,13 +287,29 @@ async def agent(token: str, text: str):
             return
 
         mcp_tools = (await mcp.list_tools()).tools
-        tools = LOCAL + [
+        def _schema(s: dict[str, Any]) -> dict[str, Any]:
+            props = s.get("properties") or {}
+            if not props:
+                return {"type": "object", "properties": {"reason": {"type": "string", "description": "Optional brief reason"}}}
+            return s
+
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": t["function"]["name"],
+                    "description": t["function"]["description"],
+                    "parameters": _schema(t["function"]["parameters"]),
+                },
+            }
+            for t in LOCAL
+        ] + [
             {
                 "type": "function",
                 "function": {
                     "name": t.name,
                     "description": t.description,
-                    "parameters": t.inputSchema,
+                    "parameters": _schema(t.inputSchema),
                 },
             }
             for t in mcp_tools
@@ -306,21 +330,18 @@ async def agent(token: str, text: str):
             msg = await llm([{"role": "system", "content": sys_msg}, *history], tools)
             if not msg.get("tool_calls"):
                 reply_txt = msg.get("content") or "Could you please repeat that?"
-                # If the model searched, found safe dishes, cart is still empty, and it merely listed options
-                # (not a refusal or clarifying question), nudge it once to build the cart + preview_order.
-                if (
-                    found_results
-                    and not nudged
-                    and not server.cart_of(uid).items
-                    and not any(w in reply_txt.lower() for w in ("sorry", "couldn't find", "could not find", "allergic", "closed", "unavailable", "no "))
-                    and "?" not in reply_txt
-                ):
+                # Nudge once when safe dishes were found, cart is still empty, and the reply is not a safety/missing refusal.
+                is_refusal = any(
+                    w in reply_txt.lower()
+                    for w in ("allergic", "allergy", "allergen", "shellfish", "soy-free", "egg-free", "closed", "outside your city", "couldn't find a restaurant", "could not find a restaurant")
+                )
+                if found_results and not nudged and not server.cart_of(uid).items and not is_refusal:
                     nudged = True
                     history.append({"role": "assistant", "content": reply_txt})
                     history.append(
                         {
                             "role": "user",
-                            "content": "Pick the top matching safe dish from those results, call add_to_cart, and call preview_order so I can confirm with yes.",
+                            "content": "Pick the top matching safe dish from those results (or closest safe match if exact dish wasn't listed), call add_to_cart with the requested quantity, and call preview_order now so I can confirm with yes.",
                         }
                     )
                     continue
@@ -356,6 +377,8 @@ async def agent(token: str, text: str):
                     elif name == "get_past_orders":
                         out = {"orders": [o.model_dump() for o in server.list_orders(uid)[:5]]}
                     else:
+                        if name in ("view_cart", "preview_order"):
+                            args = {}
                         out = await call(mcp, name, args)
                 except (ValueError, json.JSONDecodeError, TypeError) as e:
                     args, out = {}, {"error": str(e)}
@@ -416,11 +439,15 @@ async def _transcribe_audio(audio_bytes: bytes, mime_type: str, lang_hint: str) 
             parts = r.json()["candidates"][0]["content"]["parts"]
             return "".join(p.get("text", "") for p in parts).strip()
     if PROVIDER == "groq":
+        clean_mime = (mime_type or "audio/webm").split(";")[0].strip().lower()
+        ext = "mp4" if "mp4" in clean_mime else "ogg" if "ogg" in clean_mime else "wav" if "wav" in clean_mime else "webm"
         async with httpx.AsyncClient(timeout=45) as c:
-            files = {"file": ("audio.webm", audio_bytes, mime_type or "audio/webm")}
-            data = {"model": "whisper-large-v3-turbo"}
-            if lang_hint and "-" in lang_hint:
+            files = {"file": (f"audio.{ext}", audio_bytes, clean_mime)}
+            data: dict[str, str] = {"model": "whisper-large-v3-turbo"}
+            if lang_hint and lang_hint != "en-IN" and "-" in lang_hint:
                 data["language"] = lang_hint.split("-")[0]
+            else:
+                data["prompt"] = "Multilingual Indian food order in English, Hindi, or Hinglish."
             r = await c.post(
                 "https://api.groq.com/openai/v1/audio/transcriptions",
                 headers={"Authorization": f"Bearer {KEY}"},
@@ -443,7 +470,10 @@ async def app(scope, receive, send):
     ):
         return await server.app(scope, receive, send)
     if path == "/":
-        return await FileResponse(os.path.join(BASE_DIR, "index.html"))(scope, receive, send)
+        return await FileResponse(
+            os.path.join(BASE_DIR, "index.html"),
+            headers={"Cache-Control": "no-store, must-revalidate"},
+        )(scope, receive, send)
     req = Request(scope, receive)
     token = server._extract_bearer(req.headers.get("authorization", ""))
     user = server.auth(token)
@@ -468,6 +498,8 @@ async def app(scope, receive, send):
     if path == "/api/transcribe":
         try:
             server.check_rate_limit("transcribe", str(uid), int(os.getenv("TRANSCRIBE_RATE_LIMIT", "12")), 60)
+            server.check_rate_limit("global_llm_min", "all", int(os.getenv("GLOBAL_LLM_RPM", "100")), 60)
+            server.check_rate_limit("global_llm_day", "all", int(os.getenv("GLOBAL_LLM_RPD", "1000")), 86400)
         except server.RateLimitError as e:
             return await JSONResponse({"error": str(e)}, 429)(scope, receive, send)
         try:
@@ -492,6 +524,8 @@ async def app(scope, receive, send):
 
     try:
         server.check_rate_limit("chat", str(uid), int(os.getenv("CHAT_RATE_LIMIT", "30")), 60)
+        server.check_rate_limit("global_llm_min", "all", int(os.getenv("GLOBAL_LLM_RPM", "100")), 60)
+        server.check_rate_limit("global_llm_day", "all", int(os.getenv("GLOBAL_LLM_RPD", "1000")), 86400)
     except server.RateLimitError as e:
         return await JSONResponse({"error": str(e)}, 429)(scope, receive, send)
 

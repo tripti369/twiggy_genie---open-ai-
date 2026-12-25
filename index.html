@@ -229,6 +229,9 @@ details.tool pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-all;font-s
           <label style="font-size:13px;display:flex;align-items:center;gap:4px;cursor:pointer">
             <input type="checkbox" id="autoSend" checked style="width:auto"> ⚡ Auto-send Mic
           </label>
+          <label style="font-size:13px;display:flex;align-items:center;gap:4px;cursor:pointer" title="Use server Whisper AI mic (best for Hinglish &amp; all browsers)">
+            <input type="checkbox" id="cloudMic" checked style="width:auto"> ☁️ Cloud Whisper
+          </label>
           <span id="micStatus" style="font-size:12px;color:var(--accent);font-weight:600;margin-left:auto"></span>
         </div>
 
@@ -343,10 +346,10 @@ const MCP_PRESETS={
   track_order:{order_id:"PASTE_ORDER_ID"},
   cancel_order:{order_id:"PASTE_ORDER_ID"}
 };
-let token=localStorage.getItem("twiggy_token")||"", authMode="login", busy=false, recognition=null, listening=false, mediaRec=null, audioChunks=[], mcpTools=[], sseAbort=null, activeStreamMsg=null, activeGroupId=new URLSearchParams(location.search).get("group")||"";
+let token=localStorage.getItem("twiggy_token")||"", authMode="login", busy=false, recognition=null, listening=false, mediaRec=null, audioChunks=[], mcpTools=[], sseAbort=null, activeStreamMsg=null, activeGroupId=new URLSearchParams(location.search).get("group")||"", vadTimer=null, audioCtx=null;
 
 function timeOfDayStarter(){
-  const h=new Date().getHours();
+  const h=Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Kolkata",hour:"numeric",hour12:false}).format(new Date()))%24;
   if(h>=6&&h<11)return ["⏰ Breakfast Pick","Suggest a light healthy breakfast under 300"];
   if(h>=11&&h<16)return ["⏰ Lunch Pick","Order a popular lunch dish under 350"];
   if(h>=16&&h<19)return ["⏰ Snacks Pick","Order tasty evening snacks under 250"];
@@ -680,54 +683,137 @@ async function ask(forced){
   busy=false;$("sendBtn").disabled=false;loadCart();loadOrders();
 }
 
-function stopMic(){
-  listening=false;$("micBtn").classList.remove("live");$("micBtn").textContent="🎤";$("micStatus").textContent="";
+function stopMic(keepStatus=false){
+  listening=false;$("micBtn").classList.remove("live");$("micBtn").textContent="🎤";
+  if(!keepStatus)$("micStatus").textContent="";
+  if(vadTimer){clearInterval(vadTimer);vadTimer=null}
+  if(audioCtx){try{audioCtx.close()}catch(e){}audioCtx=null}
   if(recognition){try{recognition.stop()}catch(e){}recognition=null}
   if(mediaRec&&mediaRec.state!=="inactive"){try{mediaRec.stop()}catch(e){}}
+}
+
+async function startRecorderMic(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    $("micStatus").textContent="Mic unavailable in this browser";
+    return appendMsg("⚠️ Microphone API is unavailable here. Open http://localhost:8000 in Chrome or Edge.","assistant");
+  }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    audioChunks=[];
+    const mime=MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":(MediaRecorder.isTypeSupported("audio/webm")?"audio/webm":"");
+    mediaRec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+    listening=true;
+    const startedAt=Date.now();
+    let heardSpeech=false, lastSpeechAt=Date.now();
+    $("micBtn").classList.add("live");$("micBtn").textContent="⏹";
+    $("micStatus").textContent="🔴 Listening (0s)... speak now";
+
+    // Monitor live audio level so mic stays open while silent before speaking, and auto-sends 1.8s after you finish
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(AC){
+        audioCtx=new AC();
+        const src=audioCtx.createMediaStreamSource(stream);
+        const analyser=audioCtx.createAnalyser();analyser.fftSize=512;
+        src.connect(analyser);
+        const buf=new Uint8Array(analyser.fftSize);
+        vadTimer=setInterval(()=>{
+          if(!listening)return;
+          analyser.getByteTimeDomainData(buf);
+          let sum=0;for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;sum+=v*v}
+          const rms=Math.sqrt(sum/buf.length);
+          const sec=Math.floor((Date.now()-startedAt)/1000);
+          if(rms>0.022){heardSpeech=true;lastSpeechAt=Date.now()}
+          $("micStatus").textContent=heardSpeech?`🔴 Hearing you (${sec}s)... pause or tap ⏹`:`🔴 Listening (${sec}s)... speak now`;
+          if($("autoSend").checked&&heardSpeech&&(Date.now()-lastSpeechAt>1800)&&(Date.now()-startedAt>1500)){
+            stopMic(true);
+          }else if(Date.now()-startedAt>30000){
+            stopMic(true);
+          }
+        },150);
+      }
+    }catch(e){}
+
+    mediaRec.ondataavailable=e=>{if(e.data&&e.data.size>0)audioChunks.push(e.data)};
+    mediaRec.onstop=async()=>{
+      if(vadTimer){clearInterval(vadTimer);vadTimer=null}
+      if(audioCtx){try{audioCtx.close()}catch(e){}audioCtx=null}
+      stream.getTracks().forEach(t=>t.stop());
+      const blob=new Blob(audioChunks,{type:mediaRec.mimeType||"audio/webm"});
+      if(blob.size<300){$("micStatus").textContent="No audio captured — tap 🎤 and speak";return}
+      $("micStatus").textContent="Transcribing speech...";
+      try{
+        const fd=new FormData();fd.append("audio",blob,"voice.webm");fd.append("lang",$("lang").value);
+        const res=await fetch("/api/transcribe",{method:"POST",headers:{Authorization:"Bearer "+token},body:fd});
+        const d=await res.json();$("micStatus").textContent="";
+        if(d.text){$("text").value=d.text;if($("autoSend").checked)ask(d.text)}
+        else{$("micStatus").textContent=d.error||"Could not transcribe";appendMsg("⚠️ "+(d.error||"Transcription failed"),"assistant")}
+      }catch(err){$("micStatus").textContent="Transcription network error"}
+    };
+    mediaRec.start(250);
+  }catch(e){
+    const msg=(e&&e.name==="NotAllowedError")?"Mic permission denied — allow mic in browser site settings":"Mic error: "+(e&&e.message||e);
+    $("micStatus").textContent=msg;
+    appendMsg("⚠️ "+msg,"assistant");
+    stopMic(true);
+  }
 }
 
 async function toggleMic(){
   if("speechSynthesis" in window)speechSynthesis.cancel();
   if(listening){stopMic();return}
-  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(R){
-    recognition=new R();recognition.lang=$("lang").value;recognition.interimResults=true;recognition.continuous=false;
-    listening=true;$("micBtn").classList.add("live");$("micBtn").textContent="⏹";$("micStatus").textContent="Listening...";
-    let finalTxt="";
-    recognition.onresult=e=>{
-      let interim="";
-      for(let i=e.resultIndex;i<e.results.length;i++){
-        if(e.results[i].isFinal)finalTxt+=e.results[i][0].transcript+" ";
-        else interim+=e.results[i][0].transcript;
-      }
-      $("text").value=(finalTxt+interim).trim();
-    };
-    recognition.onerror=e=>{$("micStatus").textContent="Mic error: "+e.error;stopMic()};
-    recognition.onend=()=>{
-      const spoken=$("text").value.trim();stopMic();
-      if(spoken&&$("autoSend").checked)ask(spoken);
-    };
-    recognition.start();
-    return;
+  if(!window.isSecureContext){
+    $("micStatus").textContent="Use http://localhost:8000 for Mic";
+    return appendMsg("⚠️ Browser blocks microphone on non-localhost HTTP. Open http://localhost:8000 instead.","assistant");
   }
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return appendMsg("Microphone is not available in this browser.","assistant");
-  try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    audioChunks=[];mediaRec=new MediaRecorder(stream);listening=true;
-    $("micBtn").classList.add("live");$("micBtn").textContent="⏹";$("micStatus").textContent="Recording (tap to send)...";
-    mediaRec.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data)};
-    mediaRec.onstop=async()=>{
-      stream.getTracks().forEach(t=>t.stop());
-      const blob=new Blob(audioChunks,{type:mediaRec.mimeType||"audio/webm"});
-      $("micStatus").textContent="Transcribing...";
-      const fd=new FormData();fd.append("audio",blob,"voice.webm");fd.append("lang",$("lang").value);
-      const res=await fetch("/api/transcribe",{method:"POST",headers:{Authorization:"Bearer "+token},body:fd});
-      const d=await res.json();$("micStatus").textContent="";
-      if(d.text){$("text").value=d.text;if($("autoSend").checked)ask(d.text)}
-      else if(d.error)appendMsg("⚠️ "+d.error,"assistant");
-    };
-    mediaRec.start();
-  }catch(e){appendMsg("Mic permission denied.","assistant");stopMic()}
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(R&&!$("cloudMic").checked){
+    try{
+      const startedAt=Date.now();
+      recognition=new R();recognition.lang=$("lang").value;recognition.interimResults=true;recognition.continuous=true;
+      listening=true;$("micBtn").classList.add("live");$("micBtn").textContent="⏹";$("micStatus").textContent="🔴 Listening... speak now";
+      let finalTxt="", fellBack=false;
+      recognition.onresult=e=>{
+        let interim="";
+        for(let i=e.resultIndex;i<e.results.length;i++){
+          if(e.results[i].isFinal)finalTxt+=e.results[i][0].transcript+" ";
+          else interim+=e.results[i][0].transcript;
+        }
+        $("text").value=(finalTxt+interim).trim();
+      };
+      recognition.onerror=async e=>{
+        const code=e.error||"unknown";
+        if(code==="network"||code==="service-not-allowed"||code==="language-not-supported"||code==="aborted"){
+          fellBack=true;stopMic(true);
+          $("cloudMic").checked=true;
+          $("micStatus").textContent="Switching to Cloud Whisper mic...";
+          await startRecorderMic();
+          return;
+        }
+        $("micStatus").textContent=(code==="not-allowed")?"Mic blocked — allow mic permission in browser":"Mic: "+code;
+        stopMic(true);
+      };
+      recognition.onend=async ()=>{
+        if(fellBack)return;
+        const elapsed=Date.now()-startedAt;
+        const spoken=$("text").value.trim();
+        if(!spoken&&elapsed<800){
+          fellBack=true;stopMic(true);
+          $("cloudMic").checked=true;
+          $("micStatus").textContent="Switching to Cloud Whisper mic...";
+          await startRecorderMic();
+          return;
+        }
+        stopMic(!spoken&&$("micStatus").textContent!=="🔴 Listening... speak now");
+        if(spoken&&$("autoSend").checked)ask(spoken);
+      };
+      recognition.start();
+      return;
+    }catch(err){
+      $("cloudMic").checked=true;
+    }
+  }
+  await startRecorderMic();
 }
 
 // Group ordering helpers

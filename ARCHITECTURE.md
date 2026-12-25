@@ -37,7 +37,7 @@ flowchart LR
    - `place_order` enforces `user_approved_over_limit=True` when exceeding `budget` or `₹2,000`.
 
 4. **Real-Time Streaming, Past Orders & Group Ordering**
-   - **Word-by-word chat streaming:** `genie.py` emits `reply_delta` NDJSON chunks for smooth live rendering in `index.html`.
+   - **Word-by-word reply streaming:** After tool execution completes, `genie.py` emits `reply_delta` NDJSON chunks for smooth live rendering in `index.html`.
    - **Past orders ("my usual"):** Local agent tool `get_past_orders` lets Genie reorder previous items while keeping `/mcp` at 8 typed tools.
    - **SSE Order Tracking:** `GET /api/orders/stream` pushes `text/event-stream` updates whenever order status progresses (`PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED`).
    - **Shared-Link Group Ordering:** Hosts create a shareable `/?group=<id>` link (`POST /api/group`). Friends add dishes from the same city/restaurant, and `POST /api/group/{id}/import` validates every item against the host's diet and allergen guardrails before checkout.
