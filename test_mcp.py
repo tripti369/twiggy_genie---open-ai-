@@ -2,7 +2,7 @@
 import asyncio, json, urllib.request
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
-URL = "http://127.0.0.1:8000"
+URL = "https://twiggy-genie-025u.onrender.com"
 
 async def main():
     body = json.dumps({"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}).encode()

@@ -3,14 +3,14 @@
 Twiggy Genie is a full-stack AI food-ordering concierge built for the **India AI Open (Round 2)** challenge. It combines:
 1. **Twiggy Commerce API (`server.py`)** — seeded with 120 restaurants across 6 Indian cities and 3,000 dishes, featuring multi-token scrypt auth, per-user isolation, deterministic diet/allergen/closed-restaurant/₹500-default-budget guardrails, ETA calculation, SSE order tracking, and shared-link group ordering.
 2. **Remote Streamable HTTP MCP Server (`/mcp`)** — per-user Bearer-authenticated MCP server exposing 8 typed tools with a 2-step single-use confirmation flow and prompt-injection isolation.
-3. **Genie Multilingual Voice & Chat Agent (`genie.py` + `index.html`)** — hands-free **Cloud Whisper** (`MediaRecorder` + `/api/transcribe` with VAD auto-send) and Web Speech API fallback supporting **English, Hinglish, हिन्दी, বাংলা, தமிழ், తెలుగు, मराठी, ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, and اردو**, word-by-word reply streaming after tool execution, and a built-in **MCP Live Studio** tab.
+3. **Genie Multilingual Voice & Chat Agent (`genie.py` + `index.html`)** — hands-free **Cloud Whisper** (`MediaRecorder` + `/api/transcribe` with VAD auto-send) and Web Speech API fallback supporting **English, Hinglish, हिन्दी, বাংলা, தமிழ், తెలుగు, मराठी, ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, and اردو**, where the finished reply is revealed word by word after tool execution, plus a built-in **MCP Live Studio** tab.
 
 ---
 
 ## Live Deployment
 
-- **Live Web App:** https://twiggy-2.onrender.com/
-- **Remote MCP Server (`Streamable HTTP`):** `https://twiggy-2.onrender.com/mcp`
+- **Live Web App:** https://twiggy-genie-025u.onrender.com/
+- **Remote MCP Server (`Streamable HTTP`):** `https://twiggy-genie-025u.onrender.com/mcp`
 
 ---
 
@@ -44,13 +44,13 @@ The MCP server runs at `/mcp` (Streamable HTTP) on both `python server.py` and `
    ```bash
    npx @modelcontextprotocol/inspector
    ```
-   Set Transport = `Streamable HTTP`, URL = `http://localhost:8000/mcp`, Header `Authorization: Bearer <your-token>`.
+   Set Transport = `Streamable HTTP`, URL = `https://twiggy-genie-025u.onrender.com/mcp` (or `http://localhost:8000/mcp` locally), Header `Authorization: Bearer <your-token>`.
 4. **Claude Desktop / Cursor JSON:**
    ```json
    {
      "mcpServers": {
        "twiggy-genie": {
-         "url": "http://localhost:8000/mcp",
+         "url": "https://twiggy-genie-025u.onrender.com/mcp",
          "headers": {
            "Authorization": "Bearer <your-token>"
          }
@@ -87,7 +87,7 @@ The MCP server runs at `/mcp` (Streamable HTTP) on both `python server.py` and `
 - `GET/POST /api/cart` — per-user cart management
 - `POST /api/orders/preview`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/stream` (**SSE**), `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel`
 - `POST /api/group`, `GET /api/group/{id}`, `POST /api/group/{id}/items`, `POST /api/group/{id}/import` — shared-link group ordering validated against host safety rules
-- `POST /api/chat` (word-by-word reply streaming after tool execution, per-user & global rate limits), `GET /api/history`, `POST /api/history/clear`, `POST /api/transcribe` (5 MB cap, `x-goog-api-key` header for Gemini)
+- `POST /api/chat` (reveals the finished reply word by word after tool execution, per-user & global rate limits), `GET /api/history`, `POST /api/history/clear`, `POST /api/transcribe` (5 MB cap, `x-goog-api-key` header for Gemini)
 
 ---
 
@@ -97,7 +97,7 @@ The MCP server runs at `/mcp` (Streamable HTTP) on both `python server.py` and `
 ```bash
 python -m pytest -v   # 8/8 tests pass
 python test_genie.py   # AGENT FLOW PASSED
-python test_mcp.py     # ALL PASSED (against live server.py)
+python test_mcp.py     # ALL PASSED (against live https://twiggy-genie-025u.onrender.com)
 ```
 
 ### Live End-to-End Intent Evals (`evals.py`)

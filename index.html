@@ -458,13 +458,19 @@ function setView(v){
   if(v==="mcp"&&!mcpTools.length)loadMcpTools();
 }
 
+const stepDefaults={};
+function finishSteps(state){
+  ["st-intent","st-safety","st-mcp","st-order"].forEach(id=>{const n=$(id),t=n.querySelector("span");stepDefaults[id]??=t.dataset.def||t.textContent;t.textContent=stepDefaults[id];n.classList.remove("active")});
+  if(state){$("st-order").classList.add("active");$("st-order").querySelector("span").textContent=state}
+}
+function expirePreviews(){document.querySelectorAll(".yes-order").forEach(b=>{b.disabled=true;b.textContent="Preview closed"})}
 function highlightStep(stepName,detail){
   ["st-intent","st-safety","st-mcp","st-order"].forEach(id=>$(id).classList.remove("active"));
   let target="st-intent";
   if(stepName.includes("Safety"))target="st-safety";
   else if(stepName.includes("MCP"))target="st-mcp";
   else if(stepName.includes("Order"))target="st-order";
-  const el=$(target);el.classList.add("active");
+  const el=$(target);el.classList.add("active");const sp=el.querySelector("span");sp.dataset.def??=sp.textContent;
   el.querySelector("span").textContent=detail||"Working...";
 }
 
@@ -517,13 +523,14 @@ async function previewFromUi(){
 }
 
 function renderPreviewCard(v,directApi=false){
+  expirePreviews();finishSteps("Waiting for your yes");
   const card=document.createElement("div");card.className="preview-card";
   const h=document.createElement("h4");h.textContent=`🧾 Order Preview${v.restaurant_name?" · "+v.restaurant_name:""}`;card.append(h);
   v.items.forEach(i=>{const line=document.createElement("div");line.textContent=`${i.quantity} × ${i.name} — ₹${i.price*i.quantity}`;card.append(line)});
   const tot=document.createElement("div");tot.style.fontWeight="800";tot.style.marginTop="6px";tot.textContent=`Total ₹${v.total} · ETA ~${v.eta_minutes} min`;card.append(tot);
   (v.warnings||[]).forEach(w=>{const wd=document.createElement("div");wd.className="warn";wd.textContent="⚠️ "+w;card.append(wd)});
   const row=document.createElement("div");row.style.display="flex";row.style.gap="8px";row.style.marginTop="10px";
-  const yesB=document.createElement("button");yesB.className="btn ok sm";yesB.textContent="✅ Yes, Place Order";
+  const yesB=document.createElement("button");yesB.className="btn ok sm yes-order";yesB.textContent="✅ Yes, Place Order";
   yesB.onclick=async()=>{
     yesB.disabled=true;
     if(directApi){
@@ -531,7 +538,7 @@ function renderPreviewCard(v,directApi=false){
       const r=await fetch("/api/orders",{method:"POST",headers:hdrs(),body:JSON.stringify({confirmation_id:v.confirmation_id,user_approved_over_limit:over})});
       const o=await r.json();
       if(o.error)appendMsg("⚠️ "+o.error,"assistant");
-      else appendMsg(`✅ Order ${o.order_id} placed! Total ₹${o.total}, ETA ~${o.eta_minutes} min.`,"assistant");
+      else finishSteps("Order placed"),appendMsg(`✅ Order ${o.order_id} placed! Total ₹${o.total}, ETA ~${o.eta_minutes} min.`,"assistant");
       await Promise.all([loadCart(),loadOrders()]);
     }else{await ask("yes")}
     card.remove();
@@ -649,7 +656,7 @@ function showEvent(e){
     speakText(e.text);
   }
   else if(e.type==="preview"){renderPreviewCard(e.preview,false)}
-  else if(e.type==="order"){loadOrders();loadCart()}
+  else if(e.type==="order"){expirePreviews();finishSteps("Order placed");loadOrders();loadCart()}
   else if(e.type==="tool"){
     const det=document.createElement("details");det.className="tool";
     const sum=document.createElement("summary");sum.textContent="🔧 "+e.name;
@@ -664,7 +671,7 @@ async function ask(forced){
   const t=(forced!==undefined?forced:$("text").value).trim();
   if(!t||busy)return;
   busy=true;$("sendBtn").disabled=true;activeStreamMsg=null;if(forced===undefined)$("text").value="";
-  appendMsg(t,"user");highlightStep("Intent","Understanding command...");
+  expirePreviews();finishSteps();appendMsg(t,"user");highlightStep("Intent","Understanding command...");
   try{
     const r=await fetch("/api/chat",{method:"POST",headers:hdrs(),body:JSON.stringify({text:t})});
     if(!r.ok){
@@ -681,6 +688,7 @@ async function ask(forced){
     }
   }catch(e){appendMsg("Connection problem, please try again.","assistant")}
   busy=false;$("sendBtn").disabled=false;loadCart();loadOrders();
+  if(!document.querySelector(".yes-order:not(:disabled)")&&$("st-order").querySelector("span").textContent!=="Order placed")finishSteps();
 }
 
 function stopMic(keepStatus=false){
@@ -916,39 +924,6 @@ async function copyMcpInfo(){
 }
 
 initUi();
-</script>
-<button id="rbtn" style="position:fixed;right:16px;bottom:16px;z-index:50;padding:12px 16px;border-radius:24px;border:0;background:#e8590c;color:#fff;font:inherit">🍽️ Restaurants</button>
-<dialog id="rdlg" style="width:min(560px,92vw);max-height:85vh;border-radius:14px;border:1px solid #8886;background:Canvas;color:CanvasText">
-<button id="rclose">✕ Close</button> <button id="rback">← Restaurants</button> <button id="rcart">🛒 Cart / Order</button>
-<p id="rmsg" role="status" style="white-space:pre-wrap"></p><div id="rlist"></div></dialog>
-<script>
-(()=>{const el=i=>document.getElementById(i);let working=false;
-async function mcp(name,args={}){
-  const r=await fetch("/mcp",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json, text/event-stream",Authorization:"Bearer "+token},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})});
-  const d=await r.json(),res=d.result;
-  if(!res||res.isError)throw new Error(res?res.content[0].text:(d.error?.message||d.error||"Request failed"));
-  return res.structuredContent.result??res.structuredContent}
-function row(label,btn,fn){const p=document.createElement("p"),s=document.createElement("span"),b=document.createElement("button");
-  s.textContent=label+"  ";b.textContent=btn;b.onclick=()=>run(fn);p.append(s,b);el("rlist").append(p)}
-async function run(fn){if(working)return;working=true;el("rmsg").textContent="Loading…";
-  try{el("rmsg").textContent="";await fn()}catch(e){el("rmsg").textContent="⚠️ "+e.message}working=false}
-async function restaurants(){const list=await mcp("search_restaurants",{limit:50});el("rlist").replaceChildren();
-  if(!list.length)el("rmsg").textContent="No open restaurant matches your profile.";
-  list.forEach(r=>row(`${r.name} · ${r.cuisine} · ⭐${r.rating} · ${r.eta_minutes} min`,"Menu",()=>menu(r)))}
-async function menu(r){const list=await mcp("get_menu",{restaurant_id:r.id});el("rlist").replaceChildren();el("rmsg").textContent=r.name;
-  list.forEach(d=>row(`${d.name} · ₹${d.price}`,"Add +",async()=>{const c=await mcp("add_to_cart",{dish_id:d.id,quantity:1});el("rmsg").textContent=`Added. Cart total ₹${c.total}`;loadCart()}))}
-async function cart(){const c=await mcp("view_cart");el("rlist").replaceChildren();
-  if(!c.items.length){el("rmsg").textContent="Cart is empty.";return}
-  c.items.forEach(i=>row(`${i.quantity} × ${i.name} · ₹${i.price*i.quantity}`,"Remove 1",async()=>{await mcp("add_to_cart",{dish_id:i.dish_id,quantity:-1});loadCart();await cart()}));
-  row(`Total ₹${c.total}`,"Preview order",preview)}
-async function preview(){const v=await mcp("preview_order");el("rlist").replaceChildren();let asked=false;
-  el("rmsg").textContent=[...v.items.map(i=>`${i.quantity} × ${i.name}`),`Total ₹${v.total} · ${v.eta_minutes} min`,...v.warnings].join("\n");
-  row("","✅ Yes, place order",async()=>{
-    if(v.warnings.length&&!asked){asked=true;el("rmsg").textContent=v.warnings.join("\n")+"\nTap again to approve.";return}
-    const o=await mcp("place_order",{confirmation_id:v.confirmation_id,user_approved_over_limit:asked});
-    el("rlist").replaceChildren();el("rmsg").textContent=`Order ${o.order_id} placed · ₹${o.total} · ${o.eta_minutes} min`;loadCart()})}
-el("rbtn").onclick=()=>{if(!token){alert("Please log in first");return}el("rdlg").showModal();run(restaurants)};
-el("rclose").onclick=()=>el("rdlg").close();el("rback").onclick=()=>run(restaurants);el("rcart").onclick=()=>run(cart)})();
 </script>
 </body>
 </html>
