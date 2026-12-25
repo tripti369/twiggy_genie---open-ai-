@@ -7,6 +7,13 @@ Twiggy Genie is a full-stack AI food-ordering concierge built for the **India AI
 
 ---
 
+## Live Deployment
+
+- **Live Web App:** https://twiggy-2.onrender.com/
+- **Remote MCP Server (`Streamable HTTP`):** `https://twiggy-2.onrender.com/mcp`
+
+---
+
 ## Quick Start
 
 ```bash
